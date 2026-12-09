@@ -1392,9 +1392,8 @@ function saveDetailNote(){
 
 function openMessagingForActive(){
   if (!activeInfoEntry) return;
-  const clean = encodeURIComponent(activeInfoEntry.number || '');
   showNotice('Opening Messages for ' + activeInfoEntry.number);
-  window.location.href = `sms:${clean}`;
+  if (window.ObsidianNative) window.ObsidianNative.openSms(activeInfoEntry.number || '');
 }
 
 function callActiveContact(){
@@ -1642,7 +1641,7 @@ function sendDtmf(tone){
 
 function openMessagingFromCall(){
   const target = (callLegs[activeLegIdx] && callLegs[activeLegIdx].number) || document.getElementById('callNum').textContent || '';
-  window.location.href = `sms:${encodeURIComponent(target)}`;
+  if (window.ObsidianNative) window.ObsidianNative.openSms(target);
 }
 
 // Long-press Mute button puts the call on Hold; tap toggles Mute
@@ -1776,6 +1775,20 @@ function closeCall(){
 renderRecents();
 renderContacts();
 renderGlobalSearch();
+
+window.refreshNativeData = function(payload){
+  try {
+    const data = typeof payload === 'string' ? JSON.parse(payload) : payload;
+    recents = Array.isArray(data.recents) ? data.recents : [];
+    contacts = Array.isArray(data.contacts) ? data.contacts : [];
+    renderRecents(); renderContacts(); renderGlobalSearch();
+    renderSuggestions();
+  } catch(error) { console.error('Native data bridge error', error); }
+};
+if (window.ObsidianNative) {
+  try { window.refreshNativeData(window.ObsidianNative.requestData()); } catch(error) { console.error(error); }
+}
+
 </script>
 </body>
 </html>
