@@ -190,7 +190,10 @@ private fun ObsidianApp() {
                             context.startActivity(intent)
                         }
                         "activity" -> ActivityPage(recents)
-                        "privacy" -> PlaceholderPage("الخصوصية", "مركز الخصوصية")
+                        "privacy" -> PrivacyPage(isDefaultDialer) {
+                            val settingsIntent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                            context.startActivity(settingsIntent)
+                        }
                         else -> HomePage(
                             digits = digits,
                             onDigit = { digits += it },
@@ -198,6 +201,7 @@ private fun ObsidianApp() {
                             onCall = { if (digits.isNotBlank()) startCall(digits) else toast = "أدخل رقم الهاتف أولاً" },
                             onContacts = ::openContacts,
                             onActivity = ::openActivity,
+                            onSettings = { page = "privacy" },
                             contacts = contacts,
                             recents = recents,
                             onToast = { toast = it },
@@ -232,7 +236,7 @@ private fun StatusStrip() {
 @Composable
 private fun HomePage(
     digits: String, onDigit: (String) -> Unit, onDelete: () -> Unit, onCall: () -> Unit,
-    onContacts: () -> Unit, onActivity: () -> Unit, onToast: (String) -> Unit,
+    onContacts: () -> Unit, onActivity: () -> Unit, onSettings: () -> Unit, onToast: (String) -> Unit,
     query: String, onQuery: (String) -> Unit, contacts: List<Contact>, recents: List<Recent>
 ) {
     LazyColumn(
@@ -245,7 +249,7 @@ private fun HomePage(
                     Text("مساء الخير", color = Muted, fontSize = 11.sp)
                     Text("اتصالك،\nبهدوء أكثر.", color = TextMain, fontSize = 27.sp, lineHeight = 37.sp, fontWeight = FontWeight.Medium)
                 }
-                RoundIcon(Icons.Default.Settings) { onToast("مركز الإعدادات") }
+                RoundIcon(Icons.Default.Settings, onSettings)
             }
             Spacer(Modifier.height(16.dp))
             SearchField(query, onQuery, "ابحث عن جهة اتصال أو رقم")
@@ -331,12 +335,16 @@ private fun ActivityPage(recents: List<Recent>) {
 }
 
 @Composable
-private fun PlaceholderPage(title: String, subtitle: String) {
+private fun PrivacyPage(isDefaultDialer: Boolean, onOpenSettings: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
-        Brand("OBSIDIAN")
-        Text(title, Modifier.padding(top = 18.dp), color = TextMain, fontSize = 27.sp)
-        Text(subtitle, Modifier.padding(top = 12.dp), color = Muted, fontSize = 13.sp)
-        Text("هذه الشاشة تحتاج ربط وظائفها الأصلية في مرحلة التنفيذ التالية.", Modifier.padding(top = 18.dp), color = Muted, fontSize = 12.sp)
+        Brand("PRIVACY & DEVICE")
+        Text("الخصوصية والإعدادات", Modifier.padding(top = 18.dp), color = TextMain, fontSize = 25.sp)
+        Text("صلاحيات التطبيق", Modifier.padding(top = 22.dp, bottom = 10.dp), color = GoldLight, fontSize = 13.sp)
+        Text("جهات الاتصال وسجل المكالمات وإجراء الاتصالات تُطلب عند استخدام كل ميزة، ولا تُرسل بياناتك إلى خادم خارجي.", color = Muted, fontSize = 12.sp, lineHeight = 20.sp)
+        Text(if (isDefaultDialer) "OBSIDIAN CALL هو تطبيق الاتصال الافتراضي." else "لم يتم تعيين OBSIDIAN CALL كتطبيق الاتصال الافتراضي بعد.", Modifier.padding(top = 20.dp), color = if (isDefaultDialer) Green else GoldLight, fontSize = 12.sp)
+        Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth().padding(top = 20.dp)) {
+            Text("إدارة أذونات التطبيق من إعدادات Android")
+        }
     }
 }
 
