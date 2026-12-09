@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.app.role.RoleManager
 import android.provider.CallLog
 import android.provider.ContactsContract
 import androidx.activity.ComponentActivity
@@ -132,6 +134,13 @@ private fun ObsidianApp() {
     var recents by remember { mutableStateOf(emptyList<Recent>()) }
     var pendingCall by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val roleManager = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) context.getSystemService(RoleManager::class.java) else null
+    }
+    var isDefaultDialer by remember { mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_DIALER) == true) }
+    val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        isDefaultDialer = roleManager?.isRoleHeld(RoleManager.ROLE_DIALER) == true
+    }
     val contactsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) { contacts = loadContacts(context); page = "contacts" } else toast = "يلزم السماح بالوصول إلى جهات الاتصال"
     }
@@ -167,6 +176,11 @@ private fun ObsidianApp() {
         ) {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                 StatusStrip()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !isDefaultDialer && roleManager != null) {
+                    TextButton(onClick = { roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER)) }) {
+                        Text("تعيين OBSIDIAN CALL كتطبيق الاتصال الافتراضي", color = GoldLight, fontSize = 11.sp)
+                    }
+                }
                 AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "pages") { active ->
                     when (active) {
                         "contacts" -> ContactsPage(query, { query = it }, contacts, ::startCall) {
