@@ -48,6 +48,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
@@ -247,15 +249,7 @@ private fun ObsidianApp(initialNumber: String = "") {
                             onDigit = { digits += it },
                             onDelete = { if (digits.isNotEmpty()) digits = digits.dropLast(1) },
                             onCall = { if (digits.isNotBlank()) startCall(digits) else toast = "أدخل رقم الهاتف أولاً" },
-                            onQuickCall = ::startCall,
-                            onContacts = ::openContacts,
-                            onActivity = ::openActivity,
-                            onSettings = { page = "privacy" },
-                            contacts = contacts,
-                            recents = recents,
-                            onToast = { toast = it },
-                            query = query,
-                            onQuery = { query = it }
+                            onToast = { toast = it }
                         )
                     }
                 }
@@ -281,76 +275,93 @@ private fun StatusStrip() {
 
 @Composable
 private fun HomePage(
-    digits: String, onDigit: (String) -> Unit, onDelete: () -> Unit, onCall: () -> Unit, onQuickCall: (String) -> Unit,
-    onContacts: () -> Unit, onActivity: () -> Unit, onSettings: () -> Unit, onToast: (String) -> Unit,
-    query: String, onQuery: (String) -> Unit, contacts: List<Contact>, recents: List<Recent>
+    digits: String,
+    onDigit: (String) -> Unit,
+    onDelete: () -> Unit,
+    onCall: () -> Unit,
+    onToast: (String) -> Unit
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(bottom = 96.dp),
-        contentPadding = PaddingValues(bottom = 18.dp)
+    Column(
+        Modifier.fillMaxSize().padding(bottom = 96.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Brand("CALL")
-                RoundIcon(Icons.Default.Settings, onSettings)
+        // Deliberately empty number area: only entered digits appear here.
+        Box(
+            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (digits.isNotBlank()) {
+                Text(
+                    digits,
+                    color = TextMain,
+                    fontSize = 30.sp,
+                    letterSpacing = 3.sp,
+                    textAlign = TextAlign.Center
+                )
             }
-            Spacer(Modifier.height(25.dp))
-            Column {
-                    Text("مساء الخير", color = Muted, fontSize = 11.sp)
-                    Text("اتصالك،\nبهدوء أكثر.", color = TextMain, fontSize = 27.sp, lineHeight = 37.sp, fontWeight = FontWeight.Medium)
-                }
-            Spacer(Modifier.height(16.dp))
-            SearchField(query, onQuery, "ابحث عن جهة اتصال أو رقم")
-            if (query.isNotBlank()) {
-                contacts.filter { it.name.contains(query, true) || it.number.contains(query) }.take(4).forEach { ContactRow(it, onQuickCall) }
-            }
-            SectionHeader("المفضّلة", "عرض الكل", onContacts)
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
-                contacts.filter { it.favorite }.take(3).forEach { ContactAvatar(it.initial, it.name.substringBefore(" "), true) { onContacts() } }
-                if (contacts.none { it.favorite }) Text("لا توجد جهات مفضّلة", color = Muted, fontSize = 10.sp)
-                ContactAvatar("+", "إضافة") { onToast("افتح الأشخاص لإضافة جهة اتصال") }
-            }
-            GlassPanel(Modifier.fillMaxWidth().padding(top = 18.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("لوحة الاتصال", color = TextMain, fontSize = 12.sp)
-                    Text("SMART DIAL", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
-                }
-                Spacer(Modifier.height(14.dp))
-                Text(if (digits.isBlank()) " " else digits, Modifier.fillMaxWidth(), color = TextMain, textAlign = TextAlign.Center, fontSize = 24.sp, letterSpacing = 3.sp)
-                Spacer(Modifier.height(10.dp))
-                val keys = listOf("1" to "", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "*" to "", "0" to "+", "#" to "")
+        }
+
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            val keys = listOf(
+                "1" to "", "2" to "ABC", "3" to "DEF",
+                "4" to "GHI", "5" to "JKL", "6" to "MNO",
+                "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
+                "*" to "", "0" to "+", "#" to ""
+            )
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 27.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 keys.chunked(3).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.fillMaxWidth().height(72.dp),
+                        horizontalArrangement = Arrangement.spacedBy(17.dp)
+                    ) {
                         row.forEach { (number, letters) ->
-                            Column(
-                                Modifier.weight(1f).padding(vertical = 4.dp).height(58.dp)
-                                    .clip(RoundedCornerShape(19.dp)).background(Color(0x12FFFFFF))
-                                    .border(1.dp, Color(0x15FFFFFF), RoundedCornerShape(19.dp))
-                                    .clickable { onDigit(number) },
-                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.weight(1f).fillMaxHeight(),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(number, color = TextMain, fontSize = 22.sp)
-                                Text(letters, color = Muted, fontSize = 8.sp, letterSpacing = 1.5.sp)
+                                Column(
+                                    Modifier.size(68.dp).clip(CircleShape)
+                                        .background(Brush.linearGradient(listOf(Color(0x1DFFFFFF), Color(0x0BFFFFFF))))
+                                        .border(1.dp, Color(0x20FFFFFF), CircleShape)
+                                        .clickable { onDigit(number) },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(number, color = TextMain, fontSize = 23.sp, fontWeight = FontWeight.Normal)
+                                    if (letters.isNotBlank()) {
+                                        Text(letters, color = Muted, fontSize = 8.sp, letterSpacing = 1.4.sp)
+                                    }
+                                }
                             }
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Text("⌫", Modifier.clickable { onDelete() }.padding(12.dp), color = Muted, fontSize = 20.sp)
-                    Spacer(Modifier.width(20.dp))
-                    Box(Modifier.size(59.dp).clip(CircleShape).background(Brush.linearGradient(listOf(GoldLight, Gold))).clickable { onCall() }, Alignment.Center) {
-                        Icon(Icons.Default.Call, null, tint = Bg, modifier = Modifier.size(25.dp))
-                    }
-                    Spacer(Modifier.width(20.dp))
-                    Text("＋", Modifier.clickable { onToast("إضافة الرقم إلى جهات الاتصال") }.padding(12.dp), color = Muted, fontSize = 20.sp)
-                }
             }
-            SectionHeader("آخر المكالمات", "السجل الكامل", onActivity)
         }
-        items(recents.take(2)) { RecentRow(it, onQuickCall) }
+
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().padding(top = 15.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("⌫", Modifier.clickable { onDelete() }.padding(13.dp), color = Muted, fontSize = 21.sp)
+            Spacer(Modifier.width(22.dp))
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(62.dp).clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(GoldLight, Gold)))
+                    .clickable { onCall() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Call, null, tint = Bg, modifier = Modifier.size(26.dp))
+            }
+            Spacer(Modifier.width(22.dp))
+            Text("＋", Modifier.clickable { onToast("إضافة الرقم إلى جهات الاتصال") }.padding(13.dp), color = Muted, fontSize = 21.sp)
+        }
     }
 }
-
 @Composable
 private fun ContactsPage(query: String, onQuery: (String) -> Unit, contacts: List<Contact>, onCall: (String) -> Unit, onAdd: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
