@@ -159,11 +159,9 @@ private fun ObsidianApp(initialNumber: String = "") {
     val context = LocalContext.current
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) contacts = loadContacts(context)
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) recents = loadRecents(context)
     }
     val roleManager = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) context.getSystemService(RoleManager::class.java) else null
@@ -407,26 +405,29 @@ private fun HomePage(
 }
 @Composable
 private fun ContactsPage(query: String, onQuery: (String) -> Unit, contacts: List<Contact>, onCall: (String) -> Unit, onAdd: () -> Unit) {
+    val visible = contacts.filter { query.isBlank() || it.name.contains(query, true) || it.number.contains(query) }
+    val favorites = visible.filter { it.favorite }
+    val others = visible.filter { !it.favorite }.groupBy { it.name.firstOrNull()?.uppercaseChar()?.toString() ?: "#" }.toSortedMap()
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Brand("PEOPLE")
             RoundIcon(Icons.Default.PersonAdd, onAdd)
         }
-        Text("جهات الاتصال", Modifier.padding(top = 12.dp, bottom = 16.dp), color = TextMain, fontSize = 27.sp)
+        Text("جهات الاتصال", Modifier.padding(top = 18.dp, bottom = 19.dp), color = TextMain, fontSize = 27.sp, fontWeight = FontWeight.Medium)
         SearchField(query, onQuery, "ابحث في جهات الاتصال")
         LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
-            item { Text("المفضّلة", Modifier.padding(top = 16.dp, bottom = 6.dp), color = GoldLight, fontSize = 11.sp) }
-            items(contacts.filter { it.favorite && (query.isBlank() || it.name.contains(query, true) || it.number.contains(query)) }) { contact ->
-                ContactRow(contact, onCall)
+            if (favorites.isNotEmpty()) {
+                item { Text("المفضّلة", Modifier.padding(start = 4.dp, top = 17.dp, bottom = 6.dp), color = GoldLight, fontSize = 10.sp) }
+                items(favorites) { ContactRow(it, onCall) }
             }
-            items(contacts.filter { !it.favorite && (query.isBlank() || it.name.contains(query, true) || it.number.contains(query)) }) { contact ->
-                ContactRow(contact, onCall)
+            others.forEach { (letter, entries) ->
+                item { Text(letter, Modifier.padding(start = 4.dp, top = 13.dp, bottom = 5.dp), color = GoldLight, fontSize = 10.sp) }
+                items(entries) { ContactRow(it, onCall) }
             }
-            if (contacts.isEmpty()) item { Text("لا توجد جهات اتصال أو لم يتم منح الإذن بعد.", Modifier.padding(18.dp), color = Muted, fontSize = 12.sp) }
+            if (visible.isEmpty()) item { Text(if (contacts.isEmpty()) "لا توجد جهات اتصال أو لم يتم منح الإذن بعد." else "لا توجد نتائج مطابقة.", Modifier.padding(18.dp), color = Muted, fontSize = 12.sp) }
         }
     }
 }
-
 @Composable
 private fun ActivityPage(
     query: String,
@@ -545,30 +546,37 @@ private fun ContactAvatar(initial: String, name: String, gold: Boolean = false, 
 }
 
 @Composable
+private fun SmallAvatar(initial: String, gold: Boolean, size: Int) {
+    Box(Modifier.size(size.dp).clip(CircleShape)
+        .background(if (gold) Brush.linearGradient(listOf(Color(0xFF806B4A), Color(0xFF29251F))) else Brush.linearGradient(listOf(Color(0xFF41434B), Color(0xFF202127))))
+        .border(1.dp, if (gold) Color(0x66C6A86B) else Line, CircleShape), contentAlignment = Alignment.Center
+    ) { Text(initial, color = TextMain, fontSize = (size * 0.31f).sp) }
+}
+@Composable
 private fun ContactRow(contact: Contact, onCall: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        ContactAvatar(contact.initial, contact.name, contact.favorite)
+        SmallAvatar(contact.initial, contact.favorite, 42)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(contact.name, color = TextMain, fontSize = 12.sp)
+            Text(contact.name, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Text(contact.number, color = Muted, fontSize = 10.sp)
         }
         Text("☎", Modifier.clickable { onCall(contact.number) }.padding(10.dp), color = GoldLight, fontSize = 17.sp)
     }
 }
-
 @Composable
 private fun RecentRow(item: Recent, onCall: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        ContactAvatar(item.name.first().toString(), item.name, item.name.startsWith("محمد"))
+    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        SmallAvatar(item.name.firstOrNull()?.toString() ?: "؟", item.name.startsWith("محمد"), 40)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.name, color = TextMain, fontSize = 12.sp)
+            Text(item.name, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.detail, color = if (item.missed) Red else Muted, fontSize = 10.sp)
         }
         Text(item.time, color = Muted, fontSize = 10.sp)
         Text("☎", Modifier.clickable { if (item.number.isNotBlank()) onCall(item.number) }.padding(start = 12.dp, end = 4.dp), color = GoldLight, fontSize = 16.sp)
     }
 }
-
 @Composable
 private fun BottomNavigation(page: String, onPage: (String) -> Unit, modifier: Modifier = Modifier) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
