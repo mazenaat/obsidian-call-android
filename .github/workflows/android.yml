@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ main, "fix/**" ]
+    branches: [ main, "fix/**", "feature/**" ]
   workflow_dispatch:
 
 concurrency:
