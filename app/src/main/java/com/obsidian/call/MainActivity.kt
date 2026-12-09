@@ -28,16 +28,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -57,7 +54,6 @@ import java.util.Locale
 
 private val Bg = Color(0xFF090A0D)
 private val Panel = Color(0xFF17191F)
-private val PanelSoft = Color(0xFF12141A)
 private val Line = Color(0x2BFFFFFF)
 private val TextMain = Color(0xFFF4F2EE)
 private val Muted = Color(0xFF92949D)
@@ -356,36 +352,6 @@ private fun PrivacyPage(isDefaultDialer: Boolean, onOpenSettings: () -> Unit) {
         Text(if (isDefaultDialer) "OBSIDIAN CALL هو تطبيق الاتصال الافتراضي." else "لم يتم تعيين OBSIDIAN CALL كتطبيق الاتصال الافتراضي بعد.", Modifier.padding(top = 20.dp), color = if (isDefaultDialer) Green else GoldLight, fontSize = 12.sp)
         Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth().padding(top = 20.dp)) {
             Text("إدارة أذونات التطبيق من إعدادات Android")
-        }
-    }
-}
-
-@Composable
-private fun CallOverlay(number: String, onEnd: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0xF50B0C10)).padding(28.dp)) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("⌄", Modifier.align(Alignment.Start).clickable { onEnd() }.padding(8.dp), color = TextMain, fontSize = 24.sp)
-            Spacer(Modifier.height(70.dp))
-            Box(Modifier.size(112.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF85704D), Color(0xFF27231D)))).border(1.dp, Gold, CircleShape), Alignment.Center) {
-                Text(number.firstOrNull()?.toString() ?: "م", color = TextMain, fontSize = 35.sp)
-            }
-            Text(number, Modifier.padding(top = 22.dp), color = TextMain, fontSize = 23.sp)
-            Text(number, Modifier.padding(top = 6.dp), color = Muted, fontSize = 12.sp)
-            Text("معاينة واجهة المكالمة — الاتصال الحقيقي غير موصول بعد", Modifier.padding(top = 18.dp), color = GoldLight, fontSize = 12.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                listOf("كتم الصوت", "لوحة المفاتيح", "مكبر الصوت").forEach { label ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(56.dp).clip(CircleShape).background(Color(0x22FFFFFF)), Alignment.Center) { Text("●", color = TextMain) }
-                        Text(label, color = Muted, fontSize = 9.sp)
-                    }
-                }
-            }
-            Spacer(Modifier.height(30.dp))
-            Box(Modifier.size(64.dp).clip(CircleShape).background(Red).clickable { onEnd() }, Alignment.Center) {
-                Icon(Icons.Default.Call, null, tint = Color.White)
-            }
-            Text("إنهاء المكالمة", Modifier.padding(top = 8.dp), color = TextMain, fontSize = 11.sp)
         }
     }
 }
