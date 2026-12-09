@@ -21,6 +21,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -30,9 +34,17 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var pendingNumber: String = ""
+    private val dataExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.rgb(9, 10, 14)
+        window.navigationBarColor = android.graphics.Color.rgb(9, 10, 14)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         webView = WebView(this).apply {
             setBackgroundColor(android.graphics.Color.rgb(9, 10, 14))
             isClickable = true
@@ -78,6 +90,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContentView(webView)
+        ViewCompat.setOnApplyWindowInsetsListener(webView) { view, windowInsets ->
+            val bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            windowInsets
+        }
+        ViewCompat.requestApplyInsets(webView)
         webView.loadUrl("file:///android_asset/index.html")
         requestDataPermissions()
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -124,8 +144,20 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshPageData() {
         if (!::webView.isInitialized) return
-        val quoted = JSONObject.quote(getNativeData().toString())
-        webView.evaluateJavascript("if(window.refreshNativeData){window.refreshNativeData($quoted);}", null)
+        dataExecutor.execute {
+            val payload = try {
+                getNativeData().toString()
+            } catch (error: Exception) {
+                android.util.Log.e("OBSIDIAN_DATA", "Failed to read contacts/call log", error)
+                JSONObject().put("contacts", JSONArray()).put("recents", JSONArray()).toString()
+            }
+            val quoted = JSONObject.quote(payload)
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed && ::webView.isInitialized) {
+                    webView.evaluateJavascript("if(window.refreshNativeData){window.refreshNativeData($quoted);}", null)
+                }
+            }
+        }
     }
 
     private fun injectDefaultDialerControl() {
@@ -266,7 +298,7 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class AndroidBridge {
-        @JavascriptInterface fun requestData(): String = getNativeData().toString()
+        @JavascriptInterface fun requestData(): String = JSONObject().put("contacts", JSONArray()).put("recents", JSONArray()).toString()
         @JavascriptInterface fun placeCall(number: String) { runOnUiThread { beginCall(number) } }
         @JavascriptInterface fun requestDefaultDialer() { runOnUiThread { this@MainActivity.requestDefaultDialer() } }
         @JavascriptInterface fun openSms(number: String) {
@@ -298,6 +330,11 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun answerCall() { runOnUiThread { ObsidianInCallService.currentCall?.answer(VideoProfile.STATE_AUDIO_ONLY) } }
         @JavascriptInterface fun rejectCall() { runOnUiThread { ObsidianInCallService.currentCall?.reject(false, null) } }
         @JavascriptInterface fun endCall() { runOnUiThread { ObsidianInCallService.currentCall?.disconnect() } }
+    }
+
+    override fun onDestroy() {
+        dataExecutor.shutdownNow()
+        super.onDestroy()
     }
 
     companion object {
