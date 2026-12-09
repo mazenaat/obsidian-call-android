@@ -78,14 +78,16 @@ private data class Recent(val name: String, val detail: String, val time: String
 
 private fun loadContacts(context: Context): List<Contact> {
     val result = mutableListOf<Contact>()
-    val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
+    val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.Contacts.STARRED)
     context.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null, "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE LOCALIZED ASC")?.use { cursor ->
         val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
         val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+        val starredIndex = cursor.getColumnIndex(ContactsContract.Contacts.STARRED)
         while (cursor.moveToNext()) {
             val name = cursor.getString(nameIndex) ?: "بدون اسم"
             val number = cursor.getString(numberIndex) ?: continue
-            result.add(Contact(name, number, name.firstOrNull()?.toString() ?: "؟"))
+            val favorite = starredIndex >= 0 && cursor.getInt(starredIndex) == 1
+            result.add(Contact(name, number, name.firstOrNull()?.toString() ?: "؟", favorite))
         }
     }
     return result.distinctBy { it.number }
@@ -249,7 +251,8 @@ private fun HomePage(
             SearchField(query, onQuery, "ابحث عن جهة اتصال أو رقم")
             SectionHeader("المفضّلة", "عرض الكل", onContacts)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
-                contacts.take(3).forEach { ContactAvatar(it.initial, it.name.substringBefore(" "), it.favorite) { onContacts() } }
+                contacts.filter { it.favorite }.take(3).forEach { ContactAvatar(it.initial, it.name.substringBefore(" "), true) { onContacts() } }
+                if (contacts.none { it.favorite }) Text("لا توجد جهات مفضّلة", color = Muted, fontSize = 10.sp)
                 ContactAvatar("+", "إضافة") { onToast("افتح الأشخاص لإضافة جهة اتصال") }
             }
             GlassPanel(Modifier.fillMaxWidth().padding(top = 18.dp)) {
