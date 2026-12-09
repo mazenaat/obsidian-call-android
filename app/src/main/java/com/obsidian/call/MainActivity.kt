@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.CallLog
 import android.provider.ContactsContract
+import android.telecom.TelecomManager
 import android.telecom.CallAudioState
 import android.telecom.VideoProfile
 import android.webkit.JavascriptInterface
@@ -142,15 +143,33 @@ class MainActivity : ComponentActivity() {
     private fun beginCall(number: String) {
         val clean = number.trim()
         if (clean.isBlank()) return
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = getSystemService(RoleManager::class.java)
+            if (roleManager?.isRoleHeld(RoleManager.ROLE_DIALER) != true) {
+                pendingNumber = clean
+                requestDefaultDialer()
+                Toast.makeText(this, "Set OBSIDIAN CALL as the default phone app to use its call screen", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
+
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
             pendingNumber = clean
             requestPermissions(arrayOf(Manifest.permission.CALL_PHONE), REQ_CALL)
             return
         }
+
         try {
-            startActivity(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", clean, null)))
-        } catch (_: Exception) {
-            startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", clean, null)))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val telecom = getSystemService(TelecomManager::class.java)
+                telecom.placeCall(Uri.fromParts("tel", clean, null), Bundle())
+            } else {
+                startActivity(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", clean, null)))
+            }
+        } catch (error: Exception) {
+            android.util.Log.e("OBSIDIAN_CALL", "TelecomManager.placeCall failed", error)
+            Toast.makeText(this, "Unable to start call. Check default dialer and call permissions.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -246,6 +265,14 @@ class MainActivity : ComponentActivity() {
         if (requestCode == REQ_DIALER_ROLE && resultCode == Activity.RESULT_OK) {
             requestDataPermissions()
             refreshPageData()
+            if (pendingNumber.isNotBlank()) {
+                val number = pendingNumber
+                pendingNumber = ""
+                beginCall(number)
+            }
+        } else if (requestCode == REQ_DIALER_ROLE && pendingNumber.isNotBlank()) {
+            pendingNumber = ""
+            Toast.makeText(this, "OBSIDIAN CALL must be the default phone app to use its own call screen.", Toast.LENGTH_LONG).show()
         }
     }
 
