@@ -14,6 +14,9 @@ import android.telecom.CallAudioState
 import android.telecom.VideoProfile
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.ConsoleMessage
+import android.view.View
+import android.widget.Toast
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -31,16 +34,31 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         webView = WebView(this).apply {
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setBackgroundColor(android.graphics.Color.rgb(9, 10, 14))
+            isClickable = true
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
             settings.allowContentAccess = false
             settings.javaScriptCanOpenWindowsAutomatically = false
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                        android.util.Log.e("OBSIDIAN_WEB", message.message() + " (" + message.lineNumber() + ")")
+                        runOnUiThread {
+                            Toast.makeText(this@MainActivity, "OBSIDIAN UI error: " + message.message(), Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    return true
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
+                    android.util.Log.d("OBSIDIAN_WEB", "Loaded " + url)
                     refreshPageData()
                     injectDefaultDialerControl()
                 }
