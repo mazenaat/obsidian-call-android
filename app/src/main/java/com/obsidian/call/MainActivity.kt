@@ -35,6 +35,10 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var pendingNumber: String = ""
+    private var pageReady: Boolean = false
+    private val permissionQueue = mutableListOf<String>()
+    private var permissionQueueIndex: Int = 0
+    private var permissionRequestActive: Boolean = false
     private val dataExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,6 +76,7 @@ class MainActivity : ComponentActivity() {
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
                     android.util.Log.d("OBSIDIAN_WEB", "Loaded " + url)
+                    pageReady = true
                     refreshPageData()
                     injectDefaultDialerControl()
                 }
@@ -89,26 +94,48 @@ class MainActivity : ComponentActivity() {
         ViewCompat.requestApplyInsets(webView)
         webView.loadUrl("file:///android_asset/index.html")
         requestDataPermissions()
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
-        }
     }
 
+    // Ask for one runtime permission at a time. Chained dialogs avoid overlapping
+    // permission flows on Android 13+ and OEM builds.
     private fun requestDataPermissions() {
-        val needed = mutableListOf<String>()
+        if (permissionRequestActive) return
+        permissionQueue.clear()
+        permissionQueueIndex = 0
+
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED)
-            needed += Manifest.permission.READ_CONTACTS
+            permissionQueue += Manifest.permission.READ_CONTACTS
+
         val roleManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) getSystemService(RoleManager::class.java) else null
         val isDefaultDialer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             roleManager?.isRoleHeld(RoleManager.ROLE_DIALER) == true
-        if (isDefaultDialer && ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED)
-            needed += Manifest.permission.READ_CALL_LOG
-        if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), REQ_DATA)
+        if (isDefaultDialer &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED)
+            permissionQueue += Manifest.permission.READ_CALL_LOG
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            permissionQueue += Manifest.permission.POST_NOTIFICATIONS
+
+        requestNextPermission()
+    }
+
+    private fun requestNextPermission() {
+        if (isFinishing || isDestroyed || permissionRequestActive) return
+        while (permissionQueueIndex < permissionQueue.size) {
+            val permission = permissionQueue[permissionQueueIndex++]
+            if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) continue
+            permissionRequestActive = true
+            requestPermissions(arrayOf(permission), REQ_DATA)
+            return
+        }
+        permissionQueue.clear()
+        permissionQueueIndex = 0
+        refreshPageData()
     }
 
     private fun refreshPageData() {
-        if (!::webView.isInitialized) return
+        if (!::webView.isInitialized || !pageReady || isFinishing || isDestroyed) return
         dataExecutor.execute {
             val payload = try {
                 getNativeData().toString()
@@ -118,7 +145,7 @@ class MainActivity : ComponentActivity() {
             }
             val quoted = JSONObject.quote(payload)
             runOnUiThread {
-                if (!isFinishing && !isDestroyed && ::webView.isInitialized) {
+                if (!isFinishing && !isDestroyed && pageReady && ::webView.isInitialized) {
                     webView.evaluateJavascript("if(window.refreshNativeData){window.refreshNativeData($quoted);}", null)
                 }
             }
@@ -284,7 +311,10 @@ class MainActivity : ComponentActivity() {
                 pendingNumber = ""
                 beginCall(number)
             }
-            REQ_DATA -> refreshPageData()
+            REQ_DATA -> {
+                permissionRequestActive = false
+                requestNextPermission()
+            }
         }
     }
 
