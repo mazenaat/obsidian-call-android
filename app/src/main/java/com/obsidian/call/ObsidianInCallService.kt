@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.provider.ContactsContract
 import android.os.Build
 import android.telecom.Call
 import android.telecom.CallAudioState
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 
 class ObsidianInCallService : InCallService() {
     override fun onCreate() {
@@ -217,19 +219,32 @@ private fun InCallScreen(call: Call) {
                 }
                 Spacer(Modifier.height(14.dp))
             }
-            androidx.compose.foundation.layout.Row(
-                Modifier.fillMaxSize().weight(0.7f),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+            val context = LocalContext.current
+            androidx.compose.foundation.layout.Column(
+                Modifier.fillMaxWidth().weight(0.7f),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                InCallControl("◉", if (muted) "إلغاء الكتم" else "كتم الصوت", muted) {
-                    muted = !muted
-                    instanceOrNull()?.setMuted(muted)
+                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
+                    InCallControl("◖", if (muted) "إلغاء الكتم" else "كتم الصوت", muted) {
+                        muted = !muted
+                        instanceOrNull()?.setMuted(muted)
+                    }
+                    InCallControl("▤", if (keypadOpen) "إخفاء اللوحة" else "لوحة المفاتيح", keypadOpen) { keypadOpen = !keypadOpen }
+                    InCallControl("◉", if (speaker) "إيقاف المكبر" else "مكبر الصوت", speaker) {
+                        speaker = !speaker
+                        instanceOrNull()?.setAudioRoute(if (speaker) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE)
+                    }
                 }
-                InCallControl("▦", if (keypadOpen) "إخفاء اللوحة" else "لوحة المفاتيح", keypadOpen) { keypadOpen = !keypadOpen }
-                InCallControl("◖", if (speaker) "إيقاف المكبر" else "مكبر الصوت", speaker) {
-                    speaker = !speaker
-                    instanceOrNull()?.setAudioRoute(if (speaker) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE)
+                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
+                    InCallControl("＋", "إضافة مكالمة", false) {
+                        context.startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                    InCallControl("Ⅱ", if (state == Call.STATE_HOLDING) "استئناف" else "انتظار", state == Call.STATE_HOLDING) {
+                        if (state == Call.STATE_HOLDING) call.unhold() else call.hold()
+                    }
+                    InCallControl("♙", "جهات الاتصال", false) {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
                 }
             }
             androidx.compose.foundation.layout.Box(
