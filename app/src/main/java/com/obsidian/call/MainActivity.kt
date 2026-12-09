@@ -1,0 +1,373 @@
+package com.obsidian.call
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backspace
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val Bg = Color(0xFF090A0D)
+private val Panel = Color(0xFF17191F)
+private val PanelSoft = Color(0xFF12141A)
+private val Line = Color(0x2BFFFFFF)
+private val TextMain = Color(0xFFF4F2EE)
+private val Muted = Color(0xFF92949D)
+private val Gold = Color(0xFFC6A86B)
+private val GoldLight = Color(0xFFE3D0A5)
+private val Green = Color(0xFF72C9A0)
+private val Red = Color(0xFFE87979)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { ObsidianApp() }
+    }
+}
+
+private data class Contact(val name: String, val number: String, val initial: String, val favorite: Boolean = false)
+private data class Recent(val name: String, val detail: String, val time: String, val missed: Boolean = false)
+
+private val sampleContacts = listOf(
+    Contact("محمد العريقي", "+967 777 123 456", "م", true),
+    Contact("علي أحمد", "+967 733 456 789", "ع", true),
+    Contact("أحمد", "+967 711 222 333", "أ"),
+    Contact("سارة", "+967 770 555 111", "س"),
+    Contact("سامي", "+967 777 000 222", "س")
+)
+private val sampleRecents = listOf(
+    Recent("محمد العريقي", "مكالمة صادرة · جوال", "10:42"),
+    Recent("ناصر", "مكالمة فائتة", "09:18", true),
+    Recent("علي أحمد", "واردة · 1 دقيقة و 36 ثانية", "08:05"),
+    Recent("خالد", "صادرة · لم يتم الرد", "أمس")
+)
+
+@Composable
+private fun ObsidianApp() {
+    var page by remember { mutableStateOf("home") }
+    var digits by remember { mutableStateOf("") }
+    var toast by remember { mutableStateOf("") }
+    var calling by remember { mutableStateOf(false) }
+    var caller by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Bg, surface = Panel, primary = GoldLight, onBackground = TextMain,
+        onSurface = TextMain, secondary = Green
+    )) {
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.radialGradient(listOf(Color(0xFF25232A), Bg, Color(0xFF07080B)))
+            )
+        ) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+                StatusStrip()
+                AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "pages") { active ->
+                    when (active) {
+                        "contacts" -> ContactsPage(query, { query = it }, { caller = it; calling = true })
+                        "activity" -> ActivityPage()
+                        "privacy" -> PlaceholderPage("الخصوصية", "مركز الخصوصية")
+                        else -> HomePage(
+                            digits = digits,
+                            onDigit = { digits += it },
+                            onDelete = { if (digits.isNotEmpty()) digits = digits.dropLast(1) },
+                            onCall = { if (digits.isNotBlank()) { caller = digits; calling = true } else toast = "أدخل رقم الهاتف أولاً" },
+                            onContacts = { page = "contacts" },
+                            onActivity = { page = "activity" },
+                            onToast = { toast = it },
+                            query = query,
+                            onQuery = { query = it }
+                        )
+                    }
+                }
+            }
+            BottomNavigation(page, { page = it }, Modifier.align(Alignment.BottomCenter))
+            if (calling) CallOverlay(caller, onEnd = { calling = false; toast = "انتهت المكالمة" })
+            if (toast.isNotBlank()) {
+                Surface(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 104.dp),
+                    shape = RoundedCornerShape(30.dp), color = Color(0xEE27282D),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+                ) {
+                    Text(toast, Modifier.padding(horizontal = 18.dp, vertical = 10.dp), color = TextMain, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusStrip() {
+    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("OBSIDIAN", color = GoldLight, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+        Text("CALL SYSTEM", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+    }
+}
+
+@Composable
+private fun HomePage(
+    digits: String, onDigit: (String) -> Unit, onDelete: () -> Unit, onCall: () -> Unit,
+    onContacts: () -> Unit, onActivity: () -> Unit, onToast: (String) -> Unit,
+    query: String, onQuery: (String) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(bottom = 96.dp),
+        contentPadding = PaddingValues(bottom = 18.dp)
+    ) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("مساء الخير", color = Muted, fontSize = 11.sp)
+                    Text("اتصالك،\nبهدوء أكثر.", color = TextMain, fontSize = 27.sp, lineHeight = 37.sp, fontWeight = FontWeight.Medium)
+                }
+                RoundIcon(Icons.Default.Settings) { onToast("مركز الإعدادات") }
+            }
+            Spacer(Modifier.height(16.dp))
+            SearchField(query, onQuery, "ابحث عن جهة اتصال أو رقم")
+            SectionHeader("المفضّلة", "عرض الكل", onContacts)
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+                sampleContacts.filter { it.favorite }.forEach { ContactAvatar(it.initial, it.name.substringBefore(" "), true) }
+                ContactAvatar("+", "إضافة") { onToast("إضافة جهة اتصال") }
+            }
+            GlassPanel(Modifier.fillMaxWidth().padding(top = 18.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("لوحة الاتصال", color = TextMain, fontSize = 12.sp)
+                    Text("SMART DIAL", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(if (digits.isBlank()) " " else digits, Modifier.fillMaxWidth(), color = TextMain, textAlign = TextAlign.Center, fontSize = 24.sp, letterSpacing = 3.sp)
+                Spacer(Modifier.height(10.dp))
+                val keys = listOf("1" to "", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "*" to "", "0" to "+", "#" to "")
+                keys.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { (number, letters) ->
+                            Column(
+                                Modifier.weight(1f).padding(vertical = 4.dp).height(58.dp)
+                                    .clip(RoundedCornerShape(19.dp)).background(Color(0x12FFFFFF))
+                                    .border(1.dp, Color(0x15FFFFFF), RoundedCornerShape(19.dp))
+                                    .clickable { onDigit(number) },
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(number, color = TextMain, fontSize = 22.sp)
+                                Text(letters, color = Muted, fontSize = 8.sp, letterSpacing = 1.5.sp)
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Text("⌫", Modifier.clickable { onDelete() }.padding(12.dp), color = Muted, fontSize = 20.sp)
+                    Spacer(Modifier.width(20.dp))
+                    Box(Modifier.size(59.dp).clip(CircleShape).background(Brush.linearGradient(listOf(GoldLight, Gold))).clickable { onCall() }, Alignment.Center) {
+                        Icon(Icons.Default.Call, null, tint = Bg, modifier = Modifier.size(25.dp))
+                    }
+                    Spacer(Modifier.width(20.dp))
+                    Text("＋", Modifier.clickable { onToast("إضافة الرقم إلى جهات الاتصال") }.padding(12.dp), color = Muted, fontSize = 20.sp)
+                }
+            }
+            SectionHeader("آخر المكالمات", "السجل الكامل", onActivity)
+        }
+        items(sampleRecents.take(2)) { RecentRow(it) }
+    }
+}
+
+@Composable
+private fun ContactsPage(query: String, onQuery: (String) -> Unit, onCall: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Brand("PEOPLE")
+            RoundIcon(Icons.Default.PersonAdd) { /* native contact creation will be wired in next milestone */ }
+        }
+        Text("جهات الاتصال", Modifier.padding(top = 12.dp, bottom = 16.dp), color = TextMain, fontSize = 27.sp)
+        SearchField(query, onQuery, "ابحث في جهات الاتصال")
+        LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
+            item { Text("المفضّلة", Modifier.padding(top = 16.dp, bottom = 6.dp), color = GoldLight, fontSize = 11.sp) }
+            items(sampleContacts.filter { it.favorite && (query.isBlank() || it.name.contains(query) || it.number.contains(query)) }) { contact ->
+                ContactRow(contact, onCall)
+            }
+            items(sampleContacts.filter { !it.favorite && (query.isBlank() || it.name.contains(query) || it.number.contains(query)) }) { contact ->
+                ContactRow(contact, onCall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityPage() {
+    Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
+        Brand("ACTIVITY")
+        Text("النشاط", Modifier.padding(top = 12.dp, bottom = 16.dp), color = TextMain, fontSize = 27.sp)
+        SearchField("", {}, "ابحث في سجل المكالمات")
+        SectionHeader("اليوم", "كل المكالمات") {}
+        LazyColumn { items(sampleRecents) { RecentRow(it) } }
+    }
+}
+
+@Composable
+private fun PlaceholderPage(title: String, subtitle: String) {
+    Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
+        Brand("OBSIDIAN")
+        Text(title, Modifier.padding(top = 18.dp), color = TextMain, fontSize = 27.sp)
+        Text(subtitle, Modifier.padding(top = 12.dp), color = Muted, fontSize = 13.sp)
+        Text("هذه الشاشة تحتاج ربط وظائفها الأصلية في مرحلة التنفيذ التالية.", Modifier.padding(top = 18.dp), color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun CallOverlay(number: String, onEnd: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color(0xF50B0C10)).padding(28.dp)) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("⌄", Modifier.align(Alignment.Start).clickable { onEnd() }.padding(8.dp), color = TextMain, fontSize = 24.sp)
+            Spacer(Modifier.height(70.dp))
+            Box(Modifier.size(112.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF85704D), Color(0xFF27231D)))).border(1.dp, Gold, CircleShape), Alignment.Center) {
+                Text(number.firstOrNull()?.toString() ?: "م", color = TextMain, fontSize = 35.sp)
+            }
+            Text(number, Modifier.padding(top = 22.dp), color = TextMain, fontSize = 23.sp)
+            Text(number, Modifier.padding(top = 6.dp), color = Muted, fontSize = 12.sp)
+            Text("معاينة واجهة المكالمة — الاتصال الحقيقي غير موصول بعد", Modifier.padding(top = 18.dp), color = GoldLight, fontSize = 12.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                listOf("كتم الصوت", "لوحة المفاتيح", "مكبر الصوت").forEach { label ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(56.dp).clip(CircleShape).background(Color(0x22FFFFFF)), Alignment.Center) { Text("●", color = TextMain) }
+                        Text(label, color = Muted, fontSize = 9.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(30.dp))
+            Box(Modifier.size(64.dp).clip(CircleShape).background(Red).clickable { onEnd() }, Alignment.Center) {
+                Icon(Icons.Default.Call, null, tint = Color.White)
+            }
+            Text("إنهاء المكالمة", Modifier.padding(top = 8.dp), color = TextMain, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun SearchField(value: String, onValue: (String) -> Unit, hint: String) {
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(17.dp))
+            .background(Color(0x14FFFFFF)).border(1.dp, Line, RoundedCornerShape(17.dp)).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("⌕", color = Muted, fontSize = 19.sp)
+        Spacer(Modifier.width(10.dp))
+        BasicTextField(value, onValue, Modifier.weight(1f), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = TextMain, fontSize = 12.sp), decorationBox = { inner ->
+            if (value.isEmpty()) Text(hint, color = Muted, fontSize = 12.sp)
+            inner()
+        })
+    }
+}
+
+@Composable
+private fun Brand(subtitle: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x2EC6A86B)).border(1.dp, Gold, RoundedCornerShape(12.dp)), Alignment.Center) {
+            Text("◈", color = GoldLight)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text("OBSIDIAN", color = TextMain, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = Muted, fontSize = 9.sp, letterSpacing = 1.3.sp)
+        }
+    }
+}
+
+@Composable
+private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Box(Modifier.size(39.dp).clip(CircleShape).background(Color(0x17FFFFFF)).border(1.dp, Line, CircleShape).clickable { onClick() }, Alignment.Center) {
+        Icon(icon, null, tint = TextMain, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, action: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 22.dp, bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(action, Modifier.clickable { onClick() }.padding(4.dp), color = GoldLight, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun GlassPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(27.dp)).background(Brush.linearGradient(listOf(Color(0x19FFFFFF), Color(0x08FFFFFF)))).border(1.dp, Line, RoundedCornerShape(27.dp)).padding(18.dp), content = content)
+}
+
+@Composable
+private fun ContactAvatar(initial: String, name: String, gold: Boolean = false, onClick: (() -> Unit)? = null) {
+    Column(Modifier.width(65.dp).clickable(enabled = onClick != null) { onClick?.invoke() }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(54.dp).clip(CircleShape).background(if (gold) Brush.linearGradient(listOf(Color(0xFF806B4A), Color(0xFF29251F))) else Brush.linearGradient(listOf(Color(0xFF41434B), Color(0xFF202127))).border(1.dp, if (gold) Gold else Line, CircleShape), Alignment.Center) {
+            Text(initial, color = TextMain, fontSize = 17.sp)
+        }
+        Text(name, color = Color(0xFFC8C8CD), fontSize = 10.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ContactRow(contact: Contact, onCall: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        ContactAvatar(contact.initial, contact.name, contact.favorite)
+        Column(Modifier.weight(1f)) {
+            Text(contact.name, color = TextMain, fontSize = 12.sp)
+            Text(contact.number, color = Muted, fontSize = 10.sp)
+        }
+        Text("☎", Modifier.clickable { onCall(contact.number) }.padding(10.dp), color = GoldLight, fontSize = 17.sp)
+    }
+}
+
+@Composable
+private fun RecentRow(item: Recent) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        ContactAvatar(item.name.first().toString(), item.name, item.name.startsWith("محمد"))
+        Column(Modifier.weight(1f)) {
+            Text(item.name, color = TextMain, fontSize = 12.sp)
+            Text(item.detail, color = if (item.missed) Red else Muted, fontSize = 10.sp)
+        }
+        Text(item.time, color = Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun BottomNavigation(page: String, onPage: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().height(91.dp).background(Color(0xEE0D0E12)).border(width = 1.dp, color = Color(0x12FFFFFF)), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        val items = listOf(Triple("home", Icons.Default.Home, "الرئيسية"), Triple("contacts", Icons.Default.Contacts, "الأشخاص"), Triple("activity", Icons.Default.History, "النشاط"), Triple("privacy", Icons.Default.Lock, "الخصوصية"))
+        items.forEach { (id, icon, label) ->
+            Column(Modifier.weight(1f).fillMaxHeight().clickable { onPage(id) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(icon, null, tint = if (page == id) GoldLight else Color(0xFF777A84), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.height(5.dp))
+                Text(label, color = if (page == id) GoldLight else Color(0xFF777A84), fontSize = 9.sp)
+            }
+        }
+    }
+}
