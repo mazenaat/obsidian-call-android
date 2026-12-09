@@ -1,0 +1,1781 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>OBSIDIAN CALL</title>
+<style>
+:root {
+  --bg: #090a0e;
+  --glow: #78613b20;
+  --text: #f5f3ee;
+  --muted: #8e8e97;
+  --line: #ffffff14;
+  --key-bg: linear-gradient(145deg, #ffffff12, #ffffff05);
+  --key-active: #d4b46a30;
+  --accent: #d4b46a;
+  --accent-soft: #d4b46a18;
+  --dock-bg: rgba(34, 35, 42, 0.58);
+  --dock-border: rgba(255, 255, 255, 0.16);
+  --lens-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05));
+  --lens-border: rgba(255, 255, 255, 0.32);
+  --lens-shadow: 0 6px 20px rgba(0, 0, 0, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.35), inset 0 -1px 1px rgba(0, 0, 0, 0.25);
+  --expand-bg: rgba(255, 255, 255, 0.035);
+  --card-soft: rgba(255, 255, 255, 0.045);
+  --danger: #e05252;
+  --ok: #59c173;
+}
+
+[data-theme="light"] {
+  --bg: #f4f2ed;
+  --glow: #8f1d3214;
+  --text: #141418;
+  --muted: #6e6e78;
+  --line: #00000012;
+  --key-bg: linear-gradient(145deg, #ffffffcc, #ffffff70);
+  --key-active: #8f1d3222;
+  --accent: #8f1d32;
+  --accent-soft: #8f1d3214;
+  --dock-bg: rgba(255, 255, 255, 0.68);
+  --dock-border: rgba(0, 0, 0, 0.10);
+  --lens-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.35));
+  --lens-border: rgba(255, 255, 255, 0.95);
+  --lens-shadow: 0 6px 18px rgba(0, 0, 0, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.9), inset 0 -1px 1px rgba(0, 0, 0, 0.06);
+  --expand-bg: rgba(0, 0, 0, 0.025);
+  --card-soft: rgba(0, 0, 0, 0.035);
+  --danger: #c92a37;
+  --ok: #238646;
+}
+
+*{box-sizing:border-box}
+body{
+ margin:0;background:var(--bg);color:var(--text);
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ height:100dvh;overflow:hidden;touch-action:pan-y;
+ background-image:radial-gradient(ellipse at 50% 30%,var(--glow),transparent 55%);
+ transition:background-color .3s,color .3s;
+}
+.app{height:100%;max-width:480px;margin:auto;position:relative;padding:0 24px}
+.pages{height:100%;position:relative}
+.page{
+ position:absolute;inset:0;display:flex;flex-direction:column;
+ opacity:0;pointer-events:none;transform:translateX(30px);
+ transition:.3s ease;padding-bottom:105px;overflow-y:auto;
+}
+.page::-webkit-scrollbar{width:0}
+.page.active{opacity:1;pointer-events:auto;transform:translateX(0)}
+
+/* Top-left Hamburger Menu Button */
+.menu-btn{
+ position:absolute;top:16px;left:20px;z-index:25;
+ width:42px;height:42px;border-radius:50%;
+ border:1px solid var(--dock-border);
+ background:var(--dock-bg);
+ backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+ color:var(--text);
+ display:flex;align-items:center;justify-content:center;
+ cursor:pointer;transition:transform .15s ease, border-color .2s ease;
+}
+.menu-btn:active{transform:scale(.94)}
+.menu-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+
+/* Full Settings Screen */
+.settings-screen{
+ position:fixed;inset:0;
+ background:var(--bg);
+ background-image:radial-gradient(ellipse at 50% 20%,var(--glow),transparent 60%);
+ z-index:45;
+ display:none;flex-direction:column;
+ padding:20px 24px 36px;overflow-y:auto;
+}
+.settings-screen.open{display:flex}
+.settings-top{
+ display:flex;justify-content:space-between;align-items:center;
+ padding-top:8px;padding-bottom:16px;border-bottom:1px solid var(--line);
+}
+.settings-title{font-size:24px;font-weight:350}
+.close-btn{
+ border:1px solid var(--line);background:transparent;color:var(--text);
+ border-radius:999px;padding:7px 14px;font-size:12px;cursor:pointer;
+}
+.section-label{
+ font-size:11px;letter-spacing:1.2px;text-transform:uppercase;
+ color:var(--accent);margin-top:22px;margin-bottom:6px;
+}
+.setting-row{
+ padding:14px 0;border-bottom:1px solid var(--line);
+ display:flex;justify-content:space-between;align-items:center;gap:12px;
+}
+.setting-main{flex:1;min-width:0}
+.setting-title{font-size:14.5px;font-weight:400}
+.setting-sub{font-size:12px;color:var(--muted);margin-top:3px}
+
+/* Call History, Recordings & Note Sub-Page */
+.calls-detail-screen{
+ position:fixed;inset:0;
+ background:var(--bg);
+ background-image:radial-gradient(ellipse at 50% 20%,var(--glow),transparent 60%);
+ z-index:46;
+ display:none;flex-direction:column;
+ padding:20px 24px 36px;overflow-y:auto;
+}
+.calls-detail-screen.open{display:flex}
+.detail-note-card{
+ padding:14px;border-radius:18px;
+ border:1px solid var(--line);background:var(--card-soft);
+ margin-top:14px;
+}
+.detail-note-label{
+ font-size:11px;letter-spacing:1px;text-transform:uppercase;
+ color:var(--accent);margin-bottom:8px;
+}
+.detail-note-input{
+ width:100%;height:68px;padding:10px 12px;border-radius:14px;
+ background:var(--expand-bg);border:1px solid var(--line);color:var(--text);
+ font-family:inherit;font-size:13px;resize:none;outline:none;
+}
+.detail-actions-row{
+ display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;
+}
+.action-pill{
+ border:1px solid var(--line);background:var(--card-soft);color:var(--text);
+ border-radius:999px;padding:7px 13px;font-size:12px;cursor:pointer;
+ transition:.15s;
+}
+.action-pill:active{border-color:var(--accent);background:var(--accent-soft)}
+.action-pill.primary{
+ background:var(--accent);border-color:var(--accent);color:#fff;
+}
+[data-theme="dark"] .action-pill.primary{color:#090a0e;font-weight:500}
+
+.call-log-card{
+ padding:14px;border-radius:18px;
+ border:1px solid var(--line);background:var(--card-soft);
+ margin-top:12px;
+}
+.call-log-top{
+ display:flex;justify-content:space-between;align-items:center;gap:10px;
+}
+.call-log-title{font-size:14px;font-weight:400}
+.call-log-meta{font-size:12px;color:var(--muted);margin-top:3px}
+.rec-box{
+ margin-top:11px;padding:10px 12px;border-radius:14px;
+ border:1px solid var(--line);background:var(--expand-bg);
+}
+.rec-row{
+ display:flex;justify-content:space-between;align-items:center;gap:10px;
+}
+.play-btn{
+ border:1px solid var(--accent);background:var(--accent-soft);color:var(--text);
+ border-radius:999px;padding:5px 12px;font-size:11.5px;cursor:pointer;flex-shrink:0;
+}
+.progress-track{
+ height:4px;border-radius:999px;background:var(--line);
+ margin-top:8px;overflow:hidden;
+}
+.progress-fill{
+ height:100%;width:0%;background:var(--accent);transition:width .2s linear;
+}
+
+/* Dialpad Page */
+.dial-page{
+ overflow:hidden;
+ justify-content:flex-end;
+ padding-bottom:108px;
+}
+.suggestions-area{
+ flex:1;display:flex;flex-direction:column;justify-content:flex-end;
+ gap:6px;padding:56px 0 8px;overflow-y:auto;
+}
+.suggestions-area::-webkit-scrollbar{width:0}
+.suggestion-row{
+ display:flex;justify-content:space-between;align-items:center;
+ padding:9px 14px;border-radius:16px;
+ border:1px solid var(--line);background:#ffffff06;
+ cursor:pointer;transition:.15s;
+}
+.suggestion-row:active{background:var(--accent-soft);border-color:var(--accent)}
+.suggestion-name{font-size:13.5px;font-weight:400}
+.suggestion-num{font-size:12px;color:var(--muted)}
+.suggestion-badge{font-size:10px;color:var(--accent);border:1px solid var(--accent);padding:2px 7px;border-radius:999px}
+
+.number-area{
+ min-height:54px;display:flex;justify-content:center;align-items:center;
+ padding:4px 36px 10px;position:relative;
+}
+.number{font-size:30px;font-weight:300;letter-spacing:2px;min-height:36px;text-align:center}
+.delete{position:absolute;right:0;top:50%;transform:translateY(-50%);color:var(--muted);background:none;border:0;font-size:21px;cursor:pointer;user-select:none}
+
+.keypad{
+ width:min(100%,336px);margin:0 auto;
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:11px 24px;direction:ltr;
+}
+.key{
+ aspect-ratio:1;border-radius:50%;
+ border:1px solid var(--line);background:var(--key-bg);
+ color:var(--text);font-size:27px;font-weight:350;
+ display:flex;align-items:center;justify-content:center;
+ flex-direction:column;box-shadow:0 8px 25px #00000028;
+ transition:.15s;-webkit-tap-highlight-color:transparent;cursor:pointer;user-select:none;
+}
+.key:active{transform:scale(.92);background:var(--key-active)}
+.letters{font-size:8px;color:var(--muted);letter-spacing:2px;margin-top:2px;height:9px}
+.bottom-keys{
+ width:min(100%,336px);margin:10px auto 0;
+ display:grid;grid-template-columns:repeat(3,1fr);gap:11px 24px;direction:ltr;
+}
+.bottom-keys .key{aspect-ratio:1}
+.call-trigger-row{
+ width:min(100%,336px);margin:14px auto 0;
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:11px 24px;align-items:center;justify-items:center;
+}
+.call-circle{
+ grid-column:2;
+ width:76px;height:76px;border-radius:50%;border:0;
+ background:var(--ok);color:#fff;font-size:15px;font-weight:600;
+ letter-spacing:.5px;cursor:pointer;box-shadow:0 12px 28px #00000048;transition:.15s;
+ display:flex;align-items:center;justify-content:center;
+}
+[data-theme="dark"] .call-circle{color:#090a0e}
+.call-trigger-row .sim-mini:first-child{grid-column:1;justify-self:center}
+.call-trigger-row .sim-mini:last-child{grid-column:3;justify-self:center}
+.call-circle:active{transform:scale(.94)}
+.sim-mini{
+ border:1px solid var(--line);background:transparent;color:var(--muted);
+ border-radius:999px;padding:7px 12px;font-size:11px;cursor:pointer;
+}
+
+/* Liquid Glass Floating Dock with Draggable Transparent Lens */
+.dock-wrap{
+ position:absolute;bottom:20px;left:20px;right:20px;
+ display:flex;justify-content:center;z-index:10;
+}
+.dock{
+ position:relative;width:100%;max-width:420px;height:74px;
+ border-radius:50px;padding:7px;
+ display:grid;grid-template-columns:repeat(4,1fr);
+ background:var(--dock-bg);border:1px solid var(--dock-border);
+ backdrop-filter:blur(28px) saturate(160%);
+ -webkit-backdrop-filter:blur(28px) saturate(160%);
+ box-shadow:0 12px 35px #00000055,inset 0 1px #ffffff20;
+ touch-action:none;user-select:none;
+}
+.glass-lens{
+ position:absolute;top:7px;bottom:7px;left:7px;
+ width:calc((100% - 14px) / 4);
+ border-radius:40px;
+ background:var(--lens-bg);border:1px solid var(--lens-border);
+ backdrop-filter:blur(14px) brightness(1.18) saturate(180%);
+ -webkit-backdrop-filter:blur(14px) brightness(1.18) saturate(180%);
+ box-shadow:var(--lens-shadow);
+ pointer-events:none;z-index:1;
+ transition:transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), scale 0.2s ease;
+ will-change:transform;
+}
+.dock.dragging .glass-lens{transition:scale 0.15s ease;scale:1.05}
+.nav{
+ position:relative;z-index:2;border:0;background:transparent !important;
+ color:var(--muted);border-radius:40px;display:flex;align-items:center;
+ justify-content:center;flex-direction:column;gap:4px;font-size:10px;
+ cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color 0.25s ease;
+}
+.nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nav.active{color:var(--text)}
+
+/* Minimal Pages */
+.header-space{padding-top:68px;display:flex;justify-content:space-between;align-items:baseline}
+.page-title{font-size:30px;font-weight:350;letter-spacing:-.4px}
+.muted{font-size:13px;color:var(--muted);margin-top:6px}
+.searchbox{
+ margin-top:20px;padding:14px 16px;border-radius:18px;
+ background:transparent;border:1px solid var(--line);
+ color:var(--text);font-size:13.5px;width:100%;outline:none;
+}
+.filter-row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.pill{
+ border:1px solid var(--line);background:transparent;color:var(--muted);
+ border-radius:999px;padding:6px 12px;font-size:11.5px;cursor:pointer;
+}
+.pill.active{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+
+/* Row Card: Tap main body to call directly, tap right 'i' button for details, recordings & note */
+.item{
+ padding:14px 0;border-bottom:1px solid var(--line);
+ display:flex;justify-content:space-between;align-items:center;gap:10px;
+}
+.item-call-zone{
+ min-width:0;flex:1;cursor:pointer;
+}
+.item-title{font-size:14.5px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-sub{font-size:12px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-right{
+ display:flex;align-items:center;gap:8px;flex-shrink:0;
+}
+.badge{font-size:10.5px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.badge.vip{border-color:var(--accent);color:var(--accent)}
+.badge.blocked{border-color:var(--danger);color:var(--danger)}
+.info-btn{
+ width:30px;height:30px;border-radius:50%;
+ border:1px solid var(--line);background:var(--card-soft);
+ color:var(--accent);font-style:italic;font-family:Georgia,serif;font-weight:bold;
+ font-size:14px;display:flex;align-items:center;justify-content:center;
+ cursor:pointer;transition:.15s;
+}
+.info-btn:active{background:var(--accent-soft);border-color:var(--accent)}
+
+/* Toggle Switch */
+.switch{position:relative;width:42px;height:24px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:#77777f45;border-radius:999px;transition:.25s;cursor:pointer}
+.slider:before{content:"";position:absolute;width:18px;height:18px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.25s}
+input:checked + .slider{background:var(--accent)}
+input:checked + .slider:before{transform:translateX(18px)}
+
+.mini-btn{
+ border:1px solid var(--line);background:transparent;color:var(--text);
+ border-radius:999px;padding:6px 12px;font-size:11.5px;cursor:pointer;
+}
+
+/* Call Screen & Smooth Morphing End/Call Button */
+.call-screen{
+ position:fixed;inset:0;background:var(--bg);
+ background-image:radial-gradient(ellipse at 50% 25%,var(--glow),transparent 62%);
+ display:flex;flex-direction:column;justify-content:space-between;
+ align-items:center;padding:7vh 24px 108px;text-align:center;z-index:50;
+ opacity:0;
+ transform:scale(0.97) translateY(18px);
+ visibility:hidden;
+ pointer-events:none;
+ transition:opacity .48s cubic-bezier(0.22,1,0.36,1), transform .52s cubic-bezier(0.22,1,0.36,1), visibility .48s ease;
+ will-change:opacity, transform;
+}
+.call-screen.open{
+ opacity:1;
+ transform:scale(1) translateY(0);
+ visibility:visible;
+ pointer-events:auto;
+}
+.call-screen.entering .call-header-block,
+.call-screen.entering .active-call-panel{
+ opacity:0;
+ transform:translateY(14px);
+}
+.call-screen .call-header-block,
+.call-screen .active-call-panel{
+ transition:opacity .42s cubic-bezier(0.22,1,0.36,1) .08s, transform .48s cubic-bezier(0.22,1,0.36,1) .08s;
+}
+.call-header-block{width:100%;max-width:360px}
+.call-tag{font-size:11.5px;color:var(--accent);letter-spacing:1.1px;margin-bottom:8px}
+.call-who{font-size:29px;font-weight:300;letter-spacing:-.3px}
+.call-num{font-size:13.5px;color:var(--muted);margin-top:5px}
+.call-timer{font-size:13px;color:var(--ok);margin-top:6px;font-variant-numeric:tabular-nums;min-height:18px}
+.call-note{
+ margin:14px auto 0;padding:10px 15px;border-radius:16px;
+ border:1px solid var(--line);background:var(--card-soft);
+ font-size:12px;color:var(--muted);max-width:320px;
+}
+
+/* Floating Card Container for Active Call Controls */
+.active-call-panel{
+ width:100%;max-width:356px;
+ display:none;flex-direction:column;align-items:center;gap:14px;
+ transition:opacity .25s ease, transform .25s ease;
+}
+.call-screen.in-call .active-call-panel{display:flex}
+
+.floating-call-box{
+ width:100%;
+ padding:22px 16px;
+ min-height:244px;
+ border-radius:30px;
+ background:var(--dock-bg);
+ border:1px solid var(--dock-border);
+ backdrop-filter:blur(24px) saturate(155%);
+ -webkit-backdrop-filter:blur(24px) saturate(155%);
+ box-shadow:0 14px 32px rgba(0,0,0,0.34);
+ display:flex;flex-direction:column;justify-content:center;gap:20px;
+}
+
+.multi-call-bar{
+ width:100%;padding:10px 14px;border-radius:18px;
+ border:1px solid var(--line);background:var(--card-soft);
+ display:none;flex-direction:column;gap:8px;
+}
+.multi-call-bar.show{display:flex}
+.multi-call-top{
+ display:flex;justify-content:space-between;align-items:center;gap:8px;
+ font-size:12px;
+}
+.multi-call-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.call-pill-btn{
+ border:1px solid var(--line);background:var(--expand-bg);color:var(--text);
+ border-radius:999px;padding:6px 12px;font-size:11.5px;cursor:pointer;
+ transition:.15s;
+}
+.call-pill-btn.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.call-pill-btn.merge{border-color:var(--ok);background:rgba(89,193,115,0.14);color:var(--ok)}
+
+/* Exact key sizing matching main dialpad keys with ergonomic bottom-row reach */
+.in-call-grid{
+ width:min(100%,324px);margin:0 auto;
+ display:grid;grid-template-columns:repeat(3,1fr);gap:20px 22px;
+ justify-items:center;
+}
+.in-call-btn-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+.in-call-btn{
+ width:100%;aspect-ratio:1;max-width:78px;border-radius:50%;
+ border:1px solid var(--line);background:var(--key-bg);
+ color:var(--text);font-size:22px;font-weight:350;
+ box-shadow:0 8px 22px #00000028;
+ display:flex;align-items:center;justify-content:center;
+ cursor:pointer;transition:background-color .22s ease, border-color .22s ease, color .22s ease, transform .15s ease;
+ user-select:none;
+}
+.in-call-btn:active{transform:scale(.92);background:var(--key-active)}
+.in-call-btn.active-toggle{
+ background:var(--text);color:var(--bg);border-color:var(--text);
+}
+.in-call-btn.hold-active{
+ background:var(--accent-soft);color:var(--accent);border-color:var(--accent);
+}
+.in-call-label{font-size:11px;color:var(--muted)}
+
+/* Smooth morphing between floating controls box and floating DTMF dialpad box */
+.floating-call-box{
+ transition:opacity .28s cubic-bezier(0.22,1,0.36,1), transform .32s cubic-bezier(0.22,1,0.36,1);
+}
+.active-call-panel.keypad-mode .floating-call-box{
+ opacity:0;
+ transform:scale(0.95) translateY(8px);
+ pointer-events:none;
+ position:absolute;
+ visibility:hidden;
+}
+
+.in-call-keypad-drawer{
+ width:100%;
+ opacity:0;
+ transform:scale(0.95) translateY(10px);
+ max-height:0;
+ overflow:hidden;
+ pointer-events:none;
+ transition:opacity .28s cubic-bezier(0.22,1,0.36,1), transform .34s cubic-bezier(0.22,1,0.36,1), max-height .36s cubic-bezier(0.22,1,0.36,1);
+}
+.in-call-keypad-drawer.open{
+ opacity:1;
+ transform:scale(1) translateY(0);
+ max-height:460px;
+ pointer-events:auto;
+}
+.floating-dtmf-box{
+ width:100%;
+ padding:18px 16px;
+ border-radius:30px;
+ background:var(--dock-bg);
+ border:1px solid var(--dock-border);
+ backdrop-filter:blur(24px) saturate(155%);
+ -webkit-backdrop-filter:blur(24px) saturate(155%);
+ box-shadow:0 14px 32px rgba(0,0,0,0.34);
+ display:flex;flex-direction:column;gap:12px;
+}
+.dtmf-top-bar{
+ display:flex;justify-content:space-between;align-items:center;
+ padding:0 4px;
+}
+.dtmf-readout{
+ font-size:20px;font-weight:350;letter-spacing:2px;
+ min-height:26px;color:var(--text);
+}
+.dtmf-hide-btn{
+ border:1px solid var(--line);background:var(--card-soft);color:var(--text);
+ border-radius:999px;padding:5px 12px;font-size:11.5px;cursor:pointer;
+}
+.dtmf-hide-btn:active{background:var(--accent-soft);border-color:var(--accent)}
+.in-call-dtmf-grid{
+ display:grid;grid-template-columns:repeat(3,1fr);gap:10px 20px;
+ width:min(100%,310px);margin:2px auto 0;direction:ltr;
+}
+.dtmf-key{
+ aspect-ratio:1;width:100%;max-width:74px;justify-self:center;
+ border-radius:50%;border:1px solid var(--line);
+ background:var(--key-bg);color:var(--text);
+ font-size:22px;font-weight:350;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ box-shadow:0 8px 22px #00000028;cursor:pointer;user-select:none;
+ transition:transform .14s ease, background-color .18s ease;
+}
+.dtmf-key:active{transform:scale(.92);background:var(--key-active)}
+.dtmf-sub{font-size:7.5px;color:var(--muted);letter-spacing:1.8px;margin-top:2px;height:8px}
+
+/* Exact Geometric Match with Dialpad .call-circle (76px, col 2, bottom 108px) + Smooth Color & Shape Morph */
+.call-bottom-stage{
+ width:min(100%,336px);margin:14px auto 0;
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:11px 24px;align-items:center;justify-items:center;
+}
+.morph-end-btn{
+ grid-column:2;
+ width:76px;height:76px;border-radius:50%;border:0;
+ background:var(--danger);color:#fff;font-size:14.5px;font-weight:600;
+ letter-spacing:.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+ box-shadow:0 12px 28px #00000048;
+ transition:background-color .42s cubic-bezier(0.22,1,0.36,1), border-radius .42s cubic-bezier(0.22,1,0.36,1), transform .18s ease, box-shadow .35s ease;
+}
+[data-theme="dark"] .morph-end-btn{color:#ffffff}
+.morph-end-btn:active{transform:scale(.93)}
+.call-screen.morphing-from-dial .morph-end-btn{
+ background:var(--ok);
+ color:#090a0e;
+ border-radius:38px;
+ transform:scale(0.96);
+}
+[data-theme="light"] .call-screen.morphing-from-dial .morph-end-btn{
+ color:#ffffff;
+}
+
+/* Apple-style Incoming Call Screen */
+.apple-incoming-screen{
+ position:fixed;inset:0;z-index:55;
+ display:none;flex-direction:column;justify-content:space-between;align-items:center;
+ padding:11vh 28px 8vh;text-align:center;
+ background:radial-gradient(circle at 50% 22%, rgba(255,255,255,0.12), transparent 52%),
+             linear-gradient(180deg, #161820 0%, #090a0e 65%, #050608 100%);
+ color:#ffffff;
+}
+[data-theme="light"] .apple-incoming-screen{
+ background:radial-gradient(circle at 50% 22%, rgba(255,255,255,0.9), transparent 55%),
+             linear-gradient(180deg, #e9e6df 0%, #dcd8cf 65%, #cfc9bd 100%);
+ color:#141418;
+}
+.apple-incoming-screen.open{display:flex}
+.apple-inc-top{display:flex;flex-direction:column;align-items:center}
+.apple-inc-badge{
+ font-size:11px;letter-spacing:1.4px;text-transform:uppercase;
+ opacity:.72;margin-bottom:10px;
+}
+.apple-inc-avatar{
+ width:74px;height:74px;border-radius:50%;
+ display:flex;align-items:center;justify-content:center;
+ font-size:26px;font-weight:400;margin-bottom:14px;
+ background:rgba(255,255,255,0.12);
+ border:1px solid rgba(255,255,255,0.22);
+ backdrop-filter:blur(16px);
+}
+[data-theme="light"] .apple-inc-avatar{
+ background:rgba(20,20,24,0.08);
+ border:1px solid rgba(20,20,24,0.14);
+}
+.apple-inc-name{font-size:34px;font-weight:300;letter-spacing:-.5px}
+.apple-inc-sub{font-size:14px;opacity:.68;margin-top:6px}
+.apple-inc-note{
+ margin-top:14px;padding:8px 14px;border-radius:999px;font-size:12px;
+ background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.14);
+ opacity:.88;
+}
+[data-theme="light"] .apple-inc-note{
+ background:rgba(20,20,24,0.06);border:1px solid rgba(20,20,24,0.12);
+}
+.apple-inc-actions{
+ width:100%;max-width:320px;
+ display:flex;justify-content:space-between;align-items:center;padding:0 12px;
+}
+.apple-action-col{display:flex;flex-direction:column;align-items:center;gap:9px}
+.apple-circle-btn{
+ width:72px;height:72px;border-radius:50%;border:0;color:#fff;
+ font-size:13.5px;font-weight:500;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;
+ box-shadow:0 12px 28px rgba(0,0,0,0.35);transition:transform .15s ease;
+}
+.apple-circle-btn:active{transform:scale(.93)}
+.apple-circle-btn.decline{background:#ff3b30}
+.apple-circle-btn.accept{background:#34c759}
+.apple-action-lbl{font-size:12px;opacity:.82}
+
+.notice{
+ position:fixed;top:18px;left:50%;transform:translateX(-50%);
+ background:var(--dock-bg);border:1px solid var(--dock-border);
+ backdrop-filter:blur(18px);color:var(--text);padding:9px 16px;
+ border-radius:999px;font-size:12px;display:none;z-index:60;white-space:nowrap;
+}
+.notice.show{display:block}
+
+/* ==========================================================================
+   UNIVERSAL ULTRA-SMOOTH TRANSITIONS PACK (PAGES, MODALS, BUTTONS & STATES)
+   ========================================================================== */
+:root {
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.32, 1.08, 0.4, 1);
+  --dur-fast: 0.24s;
+  --dur-med: 0.42s;
+  --dur-slow: 0.56s;
+}
+
+/* 1. Main Bottom Pages: Smooth cross-fade + subtle scale & slide */
+.page {
+  display: flex !important;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transform: translate3d(24px, 6px, 0) scale(0.985);
+  transition:
+    opacity var(--dur-med) var(--ease-smooth),
+    transform var(--dur-med) var(--ease-smooth),
+    visibility var(--dur-med) linear;
+  will-change: opacity, transform;
+}
+.page.active {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* 2. Full-screen Overlays (Settings, Contact Info, Apple Incoming): Smooth reveal/dismiss */
+.settings-screen,
+.calls-detail-screen,
+.apple-incoming-screen {
+  display: flex !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(0, 22px, 0) scale(0.98);
+  transition:
+    opacity var(--dur-med) var(--ease-smooth),
+    transform var(--dur-slow) var(--ease-smooth),
+    visibility var(--dur-med) linear;
+  will-change: opacity, transform;
+}
+.settings-screen.open,
+.calls-detail-screen.open,
+.apple-incoming-screen.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* 3. Active Call Panel & Floating Box: Smooth appearance when call connects */
+.active-call-panel {
+  display: flex !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(0, 18px, 0) scale(0.96);
+  max-height: 0;
+  overflow: hidden;
+  transition:
+    opacity var(--dur-med) var(--ease-smooth),
+    transform var(--dur-med) var(--ease-smooth),
+    max-height var(--dur-slow) var(--ease-smooth),
+    visibility var(--dur-med) linear;
+  will-change: opacity, transform, max-height;
+}
+.call-screen.in-call .active-call-panel {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
+  max-height: 520px;
+}
+
+/* 4. Multi-call bar, Notice banner, Delete button & Suggestions: Smooth appearance */
+.multi-call-bar {
+  display: flex !important;
+  opacity: 0;
+  max-height: 0;
+  overflow: hidden;
+  transform: translate3d(0, -10px, 0) scale(0.97);
+  pointer-events: none;
+  transition:
+    opacity var(--dur-med) var(--ease-smooth),
+    transform var(--dur-med) var(--ease-smooth),
+    max-height var(--dur-med) var(--ease-smooth);
+}
+.multi-call-bar.show {
+  opacity: 1;
+  max-height: 130px;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+}
+
+.notice {
+  display: block !important;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-50%, -14px, 0) scale(0.95);
+  transition:
+    opacity var(--dur-fast) var(--ease-smooth),
+    transform var(--dur-med) var(--ease-smooth);
+  will-change: opacity, transform;
+}
+.notice.show {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+.delete {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+  transition:
+    opacity var(--dur-fast) var(--ease-smooth),
+    transform var(--dur-fast) var(--ease-smooth);
+}
+.delete[hidden] {
+  display: block !important;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%) scale(0.75);
+}
+
+.suggestion-row {
+  animation: smoothPopIn var(--dur-med) var(--ease-smooth) both;
+}
+@keyframes smoothPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* 5. Every Button, Pill, Switch, Card & Nav Item: Smooth tactile hover/press & state transitions */
+button,
+.pill,
+.mini-btn,
+.close-btn,
+.action-pill,
+.call-pill-btn,
+.play-btn,
+.info-btn,
+.dtmf-hide-btn,
+.key,
+.dtmf-key,
+.in-call-btn,
+.call-circle,
+.morph-end-btn,
+.apple-circle-btn,
+.menu-btn,
+.nav,
+.suggestion-row,
+.item,
+.call-log-card,
+.detail-note-card {
+  transition:
+    background-color var(--dur-fast) var(--ease-smooth),
+    border-color var(--dur-fast) var(--ease-smooth),
+    color var(--dur-fast) var(--ease-smooth),
+    transform var(--dur-fast) var(--ease-smooth),
+    box-shadow var(--dur-med) var(--ease-smooth),
+    opacity var(--dur-fast) var(--ease-smooth);
+}
+
+button:active,
+.pill:active,
+.mini-btn:active,
+.close-btn:active,
+.action-pill:active,
+.call-pill-btn:active,
+.play-btn:active,
+.info-btn:active,
+.dtmf-hide-btn:active {
+  transform: scale(0.95);
+}
+
+.key:active,
+.dtmf-key:active,
+.in-call-btn:active {
+  transform: scale(0.91);
+}
+
+.call-circle:active,
+.morph-end-btn:active,
+.apple-circle-btn:active {
+  transform: scale(0.93);
+}
+
+</style>
+</head>
+<body>
+<div class="notice" id="notice"></div>
+
+<div class="app">
+ <!-- Top-left 3-line Menu Button opening full Settings -->
+ <button class="menu-btn" id="openSettingsBtn" aria-label="Settings">
+  <svg viewBox="0 0 24 24">
+   <line x1="4" y1="7" x2="20" y2="7"/>
+   <line x1="4" y1="12" x2="20" y2="12"/>
+   <line x1="4" y1="17" x2="20" y2="17"/>
+  </svg>
+ </button>
+
+ <main class="pages">
+  <!-- 0: Dialpad -->
+  <section class="page dial-page active" data-page="0">
+   <div class="suggestions-area" id="suggestionsArea"></div>
+
+   <div class="number-area">
+    <div class="number" id="number"></div>
+    <button class="delete" id="delete" title="Tap: delete digit · Hold: clear all" hidden>⌫</button>
+   </div>
+
+   <div class="keypad">
+    <button class="key" data-n="1">1</button>
+    <button class="key" data-n="2">2<span class="letters">ABC</span></button>
+    <button class="key" data-n="3">3<span class="letters">DEF</span></button>
+    <button class="key" data-n="4">4<span class="letters">GHI</span></button>
+    <button class="key" data-n="5">5<span class="letters">JKL</span></button>
+    <button class="key" data-n="6">6<span class="letters">MNO</span></button>
+    <button class="key" data-n="7">7<span class="letters">PQRS</span></button>
+    <button class="key" data-n="8">8<span class="letters">TUV</span></button>
+    <button class="key" data-n="9">9<span class="letters">WXYZ</span></button>
+   </div>
+   <div class="bottom-keys">
+    <button class="key" data-n="*">*</button>
+    <button class="key" data-n="0" id="zeroKey">0<span class="letters">+</span></button>
+    <button class="key" data-n="#">#</button>
+   </div>
+   <div class="call-trigger-row">
+    <button class="sim-mini" onclick="simCall('private')">Test Private</button>
+    <button class="call-circle" onclick="dialOut()">Call</button>
+    <button class="sim-mini" onclick="simCall('vip')">Test VIP</button>
+   </div>
+  </section>
+
+  <!-- 1: Recents -->
+  <section class="page" data-page="1">
+   <div class="header-space">
+    <div class="page-title">Recents</div>
+    <button class="mini-btn" onclick="simCall('unknown')">Test Unknown</button>
+   </div>
+   <div class="muted">Tap name/number to call directly · Tap (i) for note, messages &amp; recordings</div>
+   <input class="searchbox" id="recentSearch" placeholder="⌕   Search number or note" oninput="renderRecents()">
+   <div class="filter-row">
+    <button class="pill active" onclick="setRecFilter('all', this)">All</button>
+    <button class="pill" onclick="setRecFilter('blocked', this)">Blocked</button>
+    <button class="pill" onclick="setRecFilter('notes', this)">Notes</button>
+   </div>
+   <div id="recentsList" style="margin-top:10px"></div>
+  </section>
+
+  <!-- 2: Contacts & VIP -->
+  <section class="page" data-page="2">
+   <div class="header-space">
+    <div class="page-title">Contacts</div>
+   </div>
+   <div class="muted">Tap contact to call directly · Tap (i) for note, messages &amp; recordings</div>
+   <input class="searchbox" id="contactSearch" placeholder="⌕   Search contacts" oninput="renderContacts()">
+   <div id="contactsList" style="margin-top:10px"></div>
+  </section>
+
+  <!-- 3: Search -->
+  <section class="page" data-page="3">
+   <div class="header-space">
+    <div class="page-title">Search</div>
+   </div>
+   <div class="muted">Find contacts, recents &amp; call notes</div>
+   <input class="searchbox" id="globalSearchInput" placeholder="⌕   Search name, number, or note" oninput="renderGlobalSearch()">
+   <div id="globalSearchResults" style="margin-top:12px"></div>
+  </section>
+ </main>
+
+ <div class="dock-wrap">
+  <nav class="dock" id="dock">
+   <div class="glass-lens" id="glassLens"></div>
+   <button class="nav active" data-i="0">
+    <svg viewBox="0 0 24 24"><circle cx="7" cy="6" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="17" cy="6" r="1"/><circle cx="7" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="17" cy="12" r="1"/><circle cx="7" cy="18" r="1"/><circle cx="12" cy="18" r="1"/><circle cx="17" cy="18" r="1"/></svg>
+    Dialpad
+   </button>
+   <button class="nav" data-i="1">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+    Recents
+   </button>
+   <button class="nav" data-i="2">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.8-3.2 3.1-4.8 6.5-4.8s5.7 1.6 6.5 4.8"/></svg>
+    Contacts
+   </button>
+   <button class="nav" data-i="3">
+    <svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4.2 4.2"/></svg>
+    Search
+   </button>
+  </nav>
+ </div>
+</div>
+
+<!-- Full Settings Page (Opened from Top-Left 3-Line Menu) -->
+<div class="settings-screen" id="settingsScreen">
+ <div class="settings-top">
+  <div class="settings-title">Settings</div>
+  <button class="close-btn" id="closeSettingsBtn">Done</button>
+ </div>
+
+ <div class="section-label">Call Blocking &amp; Screening</div>
+ <div class="setting-row">
+  <div class="setting-main">
+   <div class="setting-title">Block Private &amp; Unknown ID</div>
+   <div class="setting-sub">Reject hidden or restricted caller IDs before ringing</div>
+  </div>
+  <label class="switch"><input type="checkbox" id="rPrivate" checked><span class="slider"></span></label>
+ </div>
+ <div class="setting-row">
+  <div class="setting-main">
+   <div class="setting-title">Block Unsaved Numbers</div>
+   <div class="setting-sub">Allow saved contacts and VIP numbers only</div>
+  </div>
+  <label class="switch"><input type="checkbox" id="rUnsaved"><span class="slider"></span></label>
+ </div>
+ <div class="setting-row">
+  <div class="setting-main">
+   <div class="setting-title">Block Prefix (+882)</div>
+   <div class="setting-sub">Automatically reject selected prefixes or country codes</div>
+  </div>
+  <label class="switch"><input type="checkbox" id="rPrefix" checked><span class="slider"></span></label>
+ </div>
+ <div class="setting-row">
+  <div class="setting-main">
+   <div class="setting-title">Night Focus (23:00 - 07:00)</div>
+   <div class="setting-sub">Silence non-VIP calls during quiet hours</div>
+  </div>
+  <label class="switch"><input type="checkbox" id="rNight" checked><span class="slider"></span></label>
+ </div>
+
+ <div class="section-label">Call Experience &amp; Notes</div>
+ <div class="setting-row">
+  <div class="setting-main">
+   <div class="setting-title">Show Caller Note on Incoming Screen</div>
+   <div class="setting-sub">Display saved notes before answering a call</div>
+  </div>
+  <label class="switch"><input type="checkbox" id="rShowNote" checked><span class="slider"></span></label>
+ </div>
+ <div class="setting-row">
+  <div class="setting-main">
+   <div class="setting-title">Keypad Tone &amp; Haptics</div>
+   <div class="setting-sub">Light tactile feedback on dialpad press</div>
+  </div>
+  <label class="switch"><input type="checkbox" id="rHaptics" checked><span class="slider"></span></label>
+ </div>
+ <div class="setting-row">
+  <div class="setting-main">
+   <div class="setting-title">Default SIM Line</div>
+   <div class="setting-sub">Preferred line for outgoing calls</div>
+  </div>
+  <button class="mini-btn" id="simLineBtn" onclick="cycleSimLine()">SIM 1</button>
+ </div>
+
+ <div class="section-label">Appearance &amp; Performance</div>
+ <div class="setting-row">
+  <div class="setting-main">
+   <div class="setting-title">Theme Mode</div>
+   <div class="setting-sub">Switch between Obsidian Dark and Light glass theme</div>
+  </div>
+  <button class="mini-btn" id="themeBtn" onclick="toggleTheme()">Dark</button>
+ </div>
+ <div class="setting-row">
+  <div class="setting-main">
+   <div class="setting-title">Smooth Glass Mode (Moto G 5G)</div>
+   <div class="setting-sub">Balanced blur &amp; background screening priority</div>
+  </div>
+  <label class="switch"><input type="checkbox" id="rSmooth" checked><span class="slider"></span></label>
+ </div>
+</div>
+
+<!-- Dedicated Info Page: Note, Messages, All Calls Between Us & Each Call's Recording -->
+<div class="calls-detail-screen" id="callsDetailScreen">
+ <div class="settings-top">
+  <div>
+   <div class="settings-title" id="callsScreenTitle">Contact Info</div>
+   <div class="muted" id="callsScreenSub" style="margin-top:2px"></div>
+  </div>
+  <button class="close-btn" onclick="closeCallsScreen()">Back</button>
+ </div>
+
+ <div class="detail-note-card">
+  <div class="detail-note-label">Note for this number</div>
+  <textarea class="detail-note-input" id="detailNoteInput" placeholder="Write a note for this number..."></textarea>
+  <div class="detail-actions-row">
+   <button class="action-pill primary" onclick="saveDetailNote()">Save Note</button>
+   <button class="action-pill" onclick="openMessagingForActive()">Messages</button>
+   <button class="action-pill" onclick="callActiveContact()">Call Now</button>
+  </div>
+ </div>
+
+ <div class="section-label" style="margin-top:20px">Calls &amp; Recordings</div>
+ <div id="callsScreenList"></div>
+</div>
+
+<!-- Apple-Style Incoming Call Screen -->
+<div class="apple-incoming-screen" id="appleIncomingScreen">
+ <div class="apple-inc-top">
+  <div class="apple-inc-badge" id="incBadge">iPhone · Incoming Call</div>
+  <div class="apple-inc-avatar" id="incAvatar">AM</div>
+  <div class="apple-inc-name" id="incWho">Alex Morgan</div>
+  <div class="apple-inc-sub" id="incNum">+1 555 014 8920</div>
+  <div class="apple-inc-note" id="incNote">Confirm delivery schedule</div>
+ </div>
+ <div class="apple-inc-actions">
+  <div class="apple-action-col">
+   <button class="apple-circle-btn decline" onclick="declineIncomingCall()">Decline</button>
+   <span class="apple-action-lbl">Decline</span>
+  </div>
+  <div class="apple-action-col">
+   <button class="apple-circle-btn accept" onclick="acceptIncomingCall()">Accept</button>
+   <span class="apple-action-lbl">Accept</span>
+  </div>
+ </div>
+</div>
+
+<!-- Outgoing / Active Call Screen with Smooth Morphing End Button & Full In-Call Controls -->
+<div class="call-screen" id="callScreen">
+ <div class="call-header-block">
+  <div class="call-tag" id="callTag">DIALING</div>
+  <div class="call-who" id="callWho">Alex Morgan</div>
+  <div class="call-num" id="callNum">+1 555 014 8920</div>
+  <div class="call-timer" id="callTimer"></div>
+  <div class="call-note" id="callNote">Project follow-up call</div>
+ </div>
+
+ <div class="active-call-panel" id="activeCallPanel">
+  <div class="multi-call-bar" id="multiCallBar">
+   <div class="multi-call-top">
+    <span id="multiCallSummary">Active + Second Line</span>
+    <span id="callLineBadge" style="color:var(--accent)">Line 1</span>
+   </div>
+   <div class="multi-call-actions">
+    <button class="call-pill-btn" id="swapCallBtn" onclick="swapActiveCall()">Swap Calls</button>
+    <button class="call-pill-btn merge" id="mergeCallBtn" onclick="mergeCalls()">Merge Calls</button>
+   </div>
+  </div>
+
+  <div class="in-call-keypad-drawer" id="inCallKeypadDrawer">
+   <div class="floating-dtmf-box">
+    <div class="dtmf-top-bar">
+     <div class="dtmf-readout" id="dtmfReadout"></div>
+     <button class="dtmf-hide-btn" onclick="toggleInCallKeypad()">Hide</button>
+    </div>
+    <div class="in-call-dtmf-grid">
+     <button class="dtmf-key" onclick="sendDtmf('1')">1</button>
+     <button class="dtmf-key" onclick="sendDtmf('2')">2<span class="dtmf-sub">ABC</span></button>
+     <button class="dtmf-key" onclick="sendDtmf('3')">3<span class="dtmf-sub">DEF</span></button>
+     <button class="dtmf-key" onclick="sendDtmf('4')">4<span class="dtmf-sub">GHI</span></button>
+     <button class="dtmf-key" onclick="sendDtmf('5')">5<span class="dtmf-sub">JKL</span></button>
+     <button class="dtmf-key" onclick="sendDtmf('6')">6<span class="dtmf-sub">MNO</span></button>
+     <button class="dtmf-key" onclick="sendDtmf('7')">7<span class="dtmf-sub">PQRS</span></button>
+     <button class="dtmf-key" onclick="sendDtmf('8')">8<span class="dtmf-sub">TUV</span></button>
+     <button class="dtmf-key" onclick="sendDtmf('9')">9<span class="dtmf-sub">WXYZ</span></button>
+     <button class="dtmf-key" onclick="sendDtmf('*')">*</button>
+     <button class="dtmf-key" onclick="sendDtmf('0')">0<span class="dtmf-sub">+</span></button>
+     <button class="dtmf-key" onclick="sendDtmf('#')">#</button>
+    </div>
+   </div>
+  </div>
+
+  <div class="floating-call-box">
+   <div class="in-call-grid">
+    <!-- Top row: secondary actions -->
+    <div class="in-call-btn-wrap">
+     <button class="in-call-btn" onclick="openMessagingFromCall()">💬</button>
+     <span class="in-call-label">Message</span>
+    </div>
+    <div class="in-call-btn-wrap">
+     <button class="in-call-btn" id="holdBtn" onclick="toggleHold()">⏸</button>
+     <span class="in-call-label" id="holdLabel">Hold</span>
+    </div>
+    <div class="in-call-btn-wrap">
+     <button class="in-call-btn" onclick="addSecondCall()">＋</button>
+     <span class="in-call-label">Add Call</span>
+    </div>
+
+    <!-- Bottom row: primary thumb-zone controls (Keypad, Mute, Speaker) -->
+    <div class="in-call-btn-wrap">
+     <button class="in-call-btn" id="keypadToggleBtn" onclick="toggleInCallKeypad()">⌨️</button>
+     <span class="in-call-label">Keypad</span>
+    </div>
+    <div class="in-call-btn-wrap">
+     <button class="in-call-btn" id="muteBtn" title="Tap: Mute · Long-press: Hold">🎙️</button>
+     <span class="in-call-label" id="muteLabel">Mute</span>
+    </div>
+    <div class="in-call-btn-wrap">
+     <button class="in-call-btn" id="speakerBtn" onclick="toggleSpeaker()">🔊</button>
+     <span class="in-call-label" id="speakerLabel">Speaker</span>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <div class="call-bottom-stage">
+  <button class="morph-end-btn" id="morphEndBtn" onclick="closeCall()">End</button>
+ </div>
+</div>
+
+<script>
+let current = 0, value = '', recFilter = 'all', simLineIndex = 1;
+let activePlayId = null, playTimer = null, playPct = 0;
+
+let recents = [];
+
+let contacts = [];
+
+const pages = [...document.querySelectorAll('.page')];
+const navs = [...document.querySelectorAll('.nav')];
+const dock = document.getElementById('dock');
+const lens = document.getElementById('glassLens');
+const numberEl = document.getElementById('number');
+const deleteBtn = document.getElementById('delete');
+
+function setLensPosition(floatIndex) {
+  const clamped = Math.max(0, Math.min(3, floatIndex));
+  lens.style.transform = `translateX(${clamped * 100}%)`;
+  const nearest = Math.round(clamped);
+  navs.forEach((b, n) => b.classList.toggle('active', n === nearest));
+}
+
+function go(i){
+ current = ((i % 4) + 4) % 4;
+ pages.forEach((p, n) => p.classList.toggle('active', n === current));
+ setLensPosition(current);
+ if (current === 3) renderGlobalSearch();
+}
+
+navs.forEach(b => b.addEventListener('click', () => go(+b.dataset.i)));
+
+// Smooth interactive drag & tap on the floating glass lens
+let isDraggingDock = false, dragMoved = false, startClientX = 0, startFloatIndex = 0;
+
+dock.addEventListener('pointerdown', (e) => {
+  isDraggingDock = true; dragMoved = false; startClientX = e.clientX;
+  const rect = dock.getBoundingClientRect();
+  const slotWidth = (rect.width - 14) / 4;
+  const pointerSlot = (e.clientX - rect.left - 7) / slotWidth - 0.5;
+  startFloatIndex = Math.abs(pointerSlot - current) < 0.75 ? current : Math.max(0, Math.min(3, pointerSlot));
+  dock.classList.add('dragging');
+  dock.setPointerCapture(e.pointerId);
+});
+
+dock.addEventListener('pointermove', (e) => {
+  if (!isDraggingDock) return;
+  const dx = e.clientX - startClientX;
+  if (Math.abs(dx) > 5) dragMoved = true;
+  const rect = dock.getBoundingClientRect();
+  const slotWidth = (rect.width - 14) / 4;
+  const nextFloat = startFloatIndex + (dx / slotWidth);
+  setLensPosition(nextFloat);
+  const nearest = Math.round(Math.max(0, Math.min(3, nextFloat)));
+  if (nearest !== current) {
+    current = nearest;
+    pages.forEach((p, n) => p.classList.toggle('active', n === current));
+  }
+});
+
+function endDockDrag(e) {
+  if (!isDraggingDock) return;
+  isDraggingDock = false;
+  dock.classList.remove('dragging');
+  if (!dragMoved) {
+    const rect = dock.getBoundingClientRect();
+    const slotWidth = (rect.width - 14) / 4;
+    const tappedIndex = Math.floor((e.clientX - rect.left - 7) / slotWidth);
+    go(Math.max(0, Math.min(3, tappedIndex)));
+  } else {
+    go(current);
+  }
+}
+
+dock.addEventListener('pointerup', endDockDrag);
+dock.addEventListener('pointercancel', endDockDrag);
+
+// Keypad digits (1-9, 0, *, #) with 0 long-press for '+'
+document.querySelectorAll('[data-n]').forEach(btn => {
+  const digit = btn.dataset.n;
+  let longPressTimer = null, longPressTriggered = false;
+
+  btn.addEventListener('pointerdown', () => {
+    longPressTriggered = false;
+    if (digit === '0') {
+      longPressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        value += '+';
+        updateDial();
+      }, 450);
+    }
+  });
+
+  btn.addEventListener('click', () => {
+    if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+    if (longPressTriggered) { longPressTriggered = false; return; }
+    value += digit;
+    updateDial();
+  });
+
+  btn.addEventListener('pointercancel', () => {
+    if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+  });
+});
+
+function renderSuggestions(){
+  const box = document.getElementById('suggestionsArea');
+  box.innerHTML = '';
+  if (!value) return;
+
+  const cleanQuery = value.replace(/[^0-9+]/g, '');
+  const pool = [...contacts, ...recents];
+  const seen = new Set();
+  const matches = [];
+
+  for (const item of pool) {
+    const cleanNum = (item.number || '').replace(/[^0-9+]/g, '');
+    const key = cleanNum + '|' + item.name;
+    if (seen.has(key)) continue;
+    if ((cleanQuery && cleanNum.includes(cleanQuery)) || item.name.toLowerCase().includes(value.toLowerCase())) {
+      seen.add(key);
+      matches.push(item);
+    }
+    if (matches.length >= 3) break;
+  }
+
+  matches.forEach(m => {
+    const row = document.createElement('div');
+    row.className = 'suggestion-row';
+    row.onclick = () => { value = m.number.replace(/[^0-9+]/g, ''); updateDial(); };
+    row.innerHTML = `
+      <div>
+        <div class="suggestion-name">${m.name}</div>
+        <div class="suggestion-num">${m.number}</div>
+      </div>
+      ${m.vip || m.status === 'vip' ? '<span class="suggestion-badge">VIP</span>' : ''}
+    `;
+    box.appendChild(row);
+  });
+}
+
+function updateDial(){
+  numberEl.textContent = value;
+  deleteBtn.hidden = !value;
+  renderSuggestions();
+}
+
+// Tap delete: remove last digit | Long-press delete: clear all entered digits
+let delHoldTimer = null, delLongPressed = false;
+
+deleteBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  delLongPressed = false;
+  delHoldTimer = setTimeout(() => {
+    delLongPressed = true;
+    value = '';
+    updateDial();
+    showNotice('Cleared all digits');
+  }, 450);
+});
+
+deleteBtn.addEventListener('pointerup', () => {
+  if (delHoldTimer) { clearTimeout(delHoldTimer); delHoldTimer = null; }
+  if (!delLongPressed && value.length > 0) {
+    value = value.slice(0, -1);
+    updateDial();
+  }
+  delLongPressed = false;
+});
+
+deleteBtn.addEventListener('pointercancel', () => {
+  if (delHoldTimer) { clearTimeout(delHoldTimer); delHoldTimer = null; }
+  delLongPressed = false;
+});
+
+// Page switching happens via the floating dock (tap or drag lens) and swipe-back from detail/settings screens, not arbitrary screen swipes.
+
+// Full Settings screen controls
+const settingsScreen = document.getElementById('settingsScreen');
+document.getElementById('openSettingsBtn').addEventListener('click', () => settingsScreen.classList.add('open'));
+document.getElementById('closeSettingsBtn').addEventListener('click', () => settingsScreen.classList.remove('open'));
+
+function toggleTheme(){
+  const html = document.documentElement;
+  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  document.getElementById('themeBtn').textContent = next === 'dark' ? 'Dark' : 'Light';
+}
+
+function cycleSimLine(){
+  simLineIndex = simLineIndex === 1 ? 2 : 1;
+  document.getElementById('simLineBtn').textContent = 'SIM ' + simLineIndex;
+}
+
+function setRecFilter(f, el){
+  recFilter = f;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderRecents();
+}
+
+function getPoolByScope(scope){
+  if (scope === 'rec') return recents;
+  if (scope === 'con') return contacts;
+  return [...contacts, ...recents];
+}
+
+function syncNoteAcrossLists(number, name, newNote){
+  [...recents, ...contacts].forEach(entry => {
+    if ((number && entry.number === number) || (name && entry.name === name)) {
+      entry.note = newNote;
+    }
+  });
+}
+
+function callNumberDirect(num, name, note){
+  if (!num || !window.ObsidianNative) { showNotice('Calling service unavailable'); return; }
+  window.ObsidianNative.placeCall(String(num));
+}
+
+// Opens dedicated info page with note editor, messages button, calls & each call's recording
+let activeInfoEntry = null;
+
+function stopRecAudio(){
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+  activePlayId = null;
+  playPct = 0;
+}
+
+function toggleRecAudio(callId){
+  if (activePlayId === callId) {
+    stopRecAudio();
+    renderCallsDetailList();
+    return;
+  }
+  stopRecAudio();
+  activePlayId = callId;
+  playPct = 8;
+  renderCallsDetailList();
+  playTimer = setInterval(() => {
+    playPct += 5;
+    if (playPct >= 100) {
+      stopRecAudio();
+      showNotice('Recording playback finished');
+      renderCallsDetailList();
+    } else {
+      const fill = document.getElementById('fill_' + callId);
+      if (fill) fill.style.width = playPct + '%';
+    }
+  }, 180);
+}
+
+function openInfoScreen(scope, idx){
+  const pool = getPoolByScope(scope);
+  activeInfoEntry = pool[idx];
+  if (!activeInfoEntry) return;
+  stopRecAudio();
+  document.getElementById('callsScreenTitle').textContent = activeInfoEntry.name;
+  document.getElementById('callsScreenSub').textContent = activeInfoEntry.number;
+  document.getElementById('detailNoteInput').value = activeInfoEntry.note || '';
+  renderCallsDetailList();
+  document.getElementById('callsDetailScreen').classList.add('open');
+}
+
+function closeCallsScreen(){
+  stopRecAudio();
+  document.getElementById('callsDetailScreen').classList.remove('open');
+}
+
+function saveDetailNote(){
+  if (!activeInfoEntry) return;
+  const val = document.getElementById('detailNoteInput').value.trim();
+  activeInfoEntry.note = val;
+  syncNoteAcrossLists(activeInfoEntry.number, activeInfoEntry.name, val);
+  showNotice('Note saved');
+  renderRecents();
+  renderContacts();
+  if (current === 3) renderGlobalSearch();
+}
+
+function openMessagingForActive(){
+  if (!activeInfoEntry) return;
+  const clean = encodeURIComponent(activeInfoEntry.number || '');
+  showNotice('Opening Messages for ' + activeInfoEntry.number);
+  window.location.href = `sms:${clean}`;
+}
+
+function callActiveContact(){
+  if (!activeInfoEntry) return;
+  callNumberDirect(activeInfoEntry.number, activeInfoEntry.name, activeInfoEntry.note);
+}
+
+function renderCallsDetailList(){
+  const list = document.getElementById('callsScreenList');
+  if (!activeInfoEntry) return;
+  list.innerHTML = '';
+  const calls = activeInfoEntry.calls && activeInfoEntry.calls.length
+    ? activeInfoEntry.calls
+    : [{ id: 'fallback', dir: 'Recent', type: activeInfoEntry.status === 'blocked' ? 'Blocked' : 'Logged call', when: activeInfoEntry.time || 'Recently', recTitle: null, duration: null }];
+
+  calls.forEach(c => {
+    const isPlaying = activePlayId === c.id;
+    const recHtml = c.recTitle
+      ? `
+        <div class="rec-box">
+          <div class="rec-row">
+            <div>
+              <div style="font-size:12.5px">${c.recTitle}</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px">Recording · ${c.duration}</div>
+            </div>
+            <button class="play-btn" onclick="toggleRecAudio('${c.id}')">${isPlaying ? 'Pause' : 'Play'}</button>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="fill_${c.id}" style="width:${isPlaying ? playPct : 0}%"></div>
+          </div>
+        </div>
+      `
+      : `<div class="rec-box" style="font-size:11.5px;color:var(--muted)">No recording for this call</div>`;
+
+    const card = document.createElement('div');
+    card.className = 'call-log-card';
+    card.innerHTML = `
+      <div class="call-log-top">
+        <div class="call-log-title">${c.dir} · ${c.type}</div>
+        <div style="font-size:11.5px;color:var(--muted)">${c.when}</div>
+      </div>
+      ${recHtml}
+    `;
+    list.appendChild(card);
+  });
+}
+
+function buildRowHtml(scope, idx, item, badgeHtml, subText){
+  const safeNum = (item.number || '').replace(/'/g, "\'");
+  const safeName = (item.name || '').replace(/'/g, "\'");
+  const safeNote = (item.note || '').replace(/'/g, "\'");
+  return `
+    <div class="item">
+      <div class="item-call-zone" onclick="callNumberDirect('${safeNum}', '${safeName}', '${safeNote}')">
+        <div class="item-title">${item.name}</div>
+        <div class="item-sub">${subText}</div>
+      </div>
+      <div class="item-right">
+        ${badgeHtml}
+        <button class="info-btn" title="Info, Note &amp; Recordings" onclick="event.stopPropagation(); openInfoScreen('${scope}', ${idx})">i</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderRecents(){
+  const q = document.getElementById('recentSearch').value.toLowerCase();
+  const box = document.getElementById('recentsList');
+  box.innerHTML = '';
+  recents.forEach((r, idx) => {
+    const okFilter = recFilter === 'all' || (recFilter === 'blocked' && r.status === 'blocked') || (recFilter === 'notes' && r.note);
+    const okQuery = r.name.toLowerCase().includes(q) || r.number.toLowerCase().includes(q) || r.note.toLowerCase().includes(q);
+    if (!okFilter || !okQuery) return;
+
+    const badge = r.status === 'blocked' ? '<span class="badge blocked">Blocked</span>' : (r.status === 'vip' ? '<span class="badge vip">VIP</span>' : (r.note ? '<span class="badge">Note</span>' : ''));
+    const sub = `${r.number} · ${r.time}${r.note ? ' · ' + r.note : ''}`;
+    box.innerHTML += buildRowHtml('rec', idx, r, badge, sub);
+  });
+}
+
+function renderContacts(){
+  const q = document.getElementById('contactSearch').value.toLowerCase();
+  const box = document.getElementById('contactsList');
+  box.innerHTML = '';
+  contacts.forEach((c, idx) => {
+    const okQuery = c.name.toLowerCase().includes(q) || c.number.toLowerCase().includes(q);
+    if (!okQuery) return;
+
+    const badge = c.vip ? '<span class="badge vip">VIP</span>' : '<span class="badge">Contact</span>';
+    const sub = `${c.number}${c.note ? ' · ' + c.note : ''}`;
+    box.innerHTML += buildRowHtml('con', idx, c, badge, sub);
+  });
+}
+
+function renderGlobalSearch(){
+  const q = document.getElementById('globalSearchInput').value.toLowerCase().trim();
+  const box = document.getElementById('globalSearchResults');
+  box.innerHTML = '';
+  const combined = [...contacts, ...recents];
+  combined.forEach((item, idx) => {
+    const match = !q ||
+      item.name.toLowerCase().includes(q) ||
+      item.number.toLowerCase().includes(q) ||
+      (item.note && item.note.toLowerCase().includes(q));
+    if (!match) return;
+
+    const badge = item.vip || item.status === 'vip' ? '<span class="badge vip">VIP</span>' : (item.status === 'blocked' ? '<span class="badge blocked">Blocked</span>' : '<span class="badge">Match</span>');
+    const sub = `${item.number}${item.note ? ' · ' + item.note : ''}`;
+    box.innerHTML += buildRowHtml('srch', idx, item, badge, sub);
+  });
+}
+
+function showNotice(msg){
+  const n = document.getElementById('notice');
+  n.textContent = msg;
+  n.classList.add('show');
+  setTimeout(() => n.classList.remove('show'), 2800);
+}
+
+let callSecTimer = null, callSeconds = 0;
+let isSpeaker = false, isMuted = false, isOnHold = false, isKeypadOpen = false;
+let callLegs = [], activeLegIdx = 0, isMerged = false;
+let pendingIncoming = null;
+
+let dtmfSequence = '';
+
+function resetInCallStates(){
+  if (callSecTimer) { clearInterval(callSecTimer); callSecTimer = null; }
+  callSeconds = 0;
+  isSpeaker = false; isMuted = false; isOnHold = false; isKeypadOpen = false;
+  callLegs = []; activeLegIdx = 0; isMerged = false; dtmfSequence = '';
+  document.getElementById('callTimer').textContent = '';
+  document.getElementById('dtmfReadout').textContent = '';
+  document.getElementById('speakerBtn').classList.remove('active-toggle');
+  document.getElementById('speakerLabel').textContent = 'Speaker';
+  document.getElementById('muteBtn').classList.remove('active-toggle');
+  document.getElementById('muteLabel').textContent = 'Mute';
+  document.getElementById('holdBtn').classList.remove('hold-active');
+  document.getElementById('holdLabel').textContent = 'Hold';
+  document.getElementById('activeCallPanel').classList.remove('keypad-mode');
+  document.getElementById('inCallKeypadDrawer').classList.remove('open');
+  document.getElementById('keypadToggleBtn').classList.remove('active-toggle');
+  document.getElementById('multiCallBar').classList.remove('show');
+}
+
+function startCallTimer(){
+  if (callSecTimer) clearInterval(callSecTimer);
+  callSeconds = 0;
+  const el = document.getElementById('callTimer');
+  el.textContent = '00:00';
+  callSecTimer = setInterval(() => {
+    callSeconds += 1;
+    const m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+    const s = String(callSeconds % 60).padStart(2, '0');
+    el.textContent = `${m}:${s}`;
+  }, 1000);
+}
+
+function refreshMultiCallUI(){
+  const bar = document.getElementById('multiCallBar');
+  if (callLegs.length < 2) {
+    bar.classList.remove('show');
+    return;
+  }
+  bar.classList.add('show');
+  const active = callLegs[activeLegIdx] || callLegs[0];
+  const other = callLegs[activeLegIdx === 0 ? 1 : 0];
+  document.getElementById('multiCallSummary').textContent = isMerged
+    ? `Conference (${callLegs.length} lines)`
+    : `Active: ${active.name} · Held: ${other.name}`;
+  document.getElementById('callLineBadge').textContent = isMerged ? 'Merged' : `Line ${activeLegIdx + 1}`;
+  document.getElementById('mergeCallBtn').style.display = isMerged ? 'none' : 'inline-block';
+  document.getElementById('swapCallBtn').textContent = isMerged ? 'Split Calls' : 'Swap Calls';
+  document.getElementById('callWho').textContent = isMerged ? `${callLegs[0].name} & ${callLegs[1].name}` : active.name;
+  document.getElementById('callNum').textContent = isMerged ? 'Merged Conference Call' : active.number;
+}
+
+function addSecondCall(){
+  if (callLegs.length >= 2) {
+    showNotice('Two call lines already active');
+    return;
+  }
+  const second = { name: 'Jordan Lee', number: '+1 555 012 7734', note: 'Second line connected' };
+  callLegs.push(second);
+  activeLegIdx = 1;
+  isMerged = false;
+  refreshMultiCallUI();
+  showNotice('Added second call · Swap or Merge available');
+}
+
+function swapActiveCall(){
+  if (callLegs.length < 2) return;
+  if (isMerged) {
+    isMerged = false;
+    activeLegIdx = 0;
+  } else {
+    activeLegIdx = activeLegIdx === 0 ? 1 : 0;
+  }
+  refreshMultiCallUI();
+}
+
+function mergeCalls(){
+  if (callLegs.length < 2) return;
+  isMerged = true;
+  refreshMultiCallUI();
+  showNotice('Calls merged into one line');
+}
+
+function toggleSpeaker(){
+  isSpeaker = !isSpeaker;
+  if (window.ObsidianNative) window.ObsidianNative.setSpeaker(isSpeaker);
+  document.getElementById('speakerBtn').classList.toggle('active-toggle', isSpeaker);
+  document.getElementById('speakerLabel').textContent = isSpeaker ? 'Speaker On' : 'Speaker';
+}
+
+function applyMuteState(state){
+  isMuted = state;
+  if (window.ObsidianNative) window.ObsidianNative.setMuted(isMuted);
+  document.getElementById('muteBtn').classList.toggle('active-toggle', isMuted);
+  document.getElementById('muteLabel').textContent = isMuted ? 'Muted' : 'Mute';
+}
+
+function toggleHold(){
+  isOnHold = !isOnHold;
+  if (window.ObsidianNative) window.ObsidianNative.setHold(isOnHold);
+  document.getElementById('holdBtn').classList.toggle('hold-active', isOnHold);
+  document.getElementById('holdLabel').textContent = isOnHold ? 'On Hold' : 'Hold';
+  document.getElementById('callTag').textContent = isOnHold ? 'ON HOLD · SIM ' + simLineIndex : 'CONNECTED · SIM ' + simLineIndex;
+}
+
+function toggleInCallKeypad(){
+  isKeypadOpen = !isKeypadOpen;
+  document.getElementById('activeCallPanel').classList.toggle('keypad-mode', isKeypadOpen);
+  document.getElementById('inCallKeypadDrawer').classList.toggle('open', isKeypadOpen);
+  document.getElementById('keypadToggleBtn').classList.toggle('active-toggle', isKeypadOpen);
+}
+
+function sendDtmf(tone){
+  dtmfSequence += tone;
+  if (window.ObsidianNative) window.ObsidianNative.sendDtmf(String(tone));
+  document.getElementById('dtmfReadout').textContent = dtmfSequence;
+  const noteEl = document.getElementById('callNote');
+  noteEl.textContent = `DTMF Tone: ${tone}`;
+}
+
+function openMessagingFromCall(){
+  const target = (callLegs[activeLegIdx] && callLegs[activeLegIdx].number) || document.getElementById('callNum').textContent || '';
+  window.location.href = `sms:${encodeURIComponent(target)}`;
+}
+
+// Long-press Mute button puts the call on Hold; tap toggles Mute
+const muteBtnEl = document.getElementById('muteBtn');
+let muteHoldTimer = null, muteLongPressed = false;
+muteBtnEl.addEventListener('pointerdown', () => {
+  muteLongPressed = false;
+  muteHoldTimer = setTimeout(() => {
+    muteLongPressed = true;
+    toggleHold();
+    showNotice(isOnHold ? 'Call placed on Hold' : 'Call resumed');
+  }, 450);
+});
+muteBtnEl.addEventListener('click', () => {
+  if (muteHoldTimer) { clearTimeout(muteHoldTimer); muteHoldTimer = null; }
+  if (muteLongPressed) { muteLongPressed = false; return; }
+  applyMuteState(!isMuted);
+});
+muteBtnEl.addEventListener('pointercancel', () => {
+  if (muteHoldTimer) { clearTimeout(muteHoldTimer); muteHoldTimer = null; }
+  muteLongPressed = false;
+});
+
+function showAppleIncoming(who, num, badge, note){
+  pendingIncoming = { who, num, note };
+  const initials = (who || 'U').trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase();
+  document.getElementById('incBadge').textContent = badge || 'iPhone · Incoming Call';
+  document.getElementById('incAvatar').textContent = initials || 'ID';
+  document.getElementById('incWho').textContent = who;
+  document.getElementById('incNum').textContent = num;
+  document.getElementById('incNote').textContent = note || 'Incoming call';
+  document.getElementById('appleIncomingScreen').classList.add('open');
+}
+
+function declineIncomingCall(){
+  document.getElementById('appleIncomingScreen').classList.remove('open');
+  if (window.ObsidianNative) window.ObsidianNative.rejectCall();
+  pendingIncoming = null;
+}
+
+function acceptIncomingCall(){
+  document.getElementById('appleIncomingScreen').classList.remove('open');
+  if (window.ObsidianNative) window.ObsidianNative.answerCall();
+}
+
+function simCall(type){
+  if (type === 'private') {
+    if (document.getElementById('rPrivate').checked) {
+      recents.unshift({
+        id: Date.now(), name: 'Private Number', number: 'Hidden ID', time: 'Now', status: 'blocked',
+        note: 'Blocked: Private / Unknown ID',
+        calls: [{ id: 'cb_' + Date.now(), dir: 'Incoming', type: 'Auto-blocked', when: 'Just now', recTitle: null, duration: null }]
+      });
+      renderRecents();
+      showNotice('Blocked hidden caller ID');
+    } else {
+      showAppleIncoming('Private Number', 'Hidden ID', 'Private Caller · Incoming', 'Hidden ID rule is off');
+    }
+  } else if (type === 'unknown') {
+    if (document.getElementById('rUnsaved').checked) {
+      recents.unshift({
+        id: Date.now(), name: '+1 555 017 6640', number: '+1 555 017 6640', time: 'Now', status: 'blocked',
+        note: 'Blocked: Unsaved number',
+        calls: [{ id: 'cu_' + Date.now(), dir: 'Incoming', type: 'Auto-blocked', when: 'Just now', recTitle: null, duration: null }]
+      });
+      renderRecents();
+      showNotice('Blocked unsaved number');
+    } else {
+      showAppleIncoming('Unsaved Number', '+1 555 017 6640', 'Incoming Call', 'No note saved');
+    }
+  } else if (type === 'vip') {
+    const noteText = document.getElementById('rShowNote').checked ? 'Confirm delivery schedule' : 'Incoming call note hidden in settings';
+    showAppleIncoming('Alex Morgan', '+1 555 014 8920', 'VIP · Incoming Call', noteText);
+  }
+}
+
+function dialOut(){
+  const target = (value || '').trim();
+  if (!target) { showNotice('Enter a phone number first'); return; }
+  if (!window.ObsidianNative) { showNotice('Calling service unavailable'); return; }
+  window.ObsidianNative.placeCall(target);
+}
+
+function openCall(who, num, tag, note, alreadyConnected){
+  resetInCallStates();
+  callLegs = [{ name: who, number: num, note: note || '' }];
+  activeLegIdx = 0;
+
+  const screen = document.getElementById('callScreen');
+  document.getElementById('callWho').textContent = who;
+  document.getElementById('callNum').textContent = num;
+  document.getElementById('callTag').textContent = alreadyConnected ? 'CONNECTED · SIM ' + simLineIndex : tag;
+  document.getElementById('callNote').textContent = note;
+
+  screen.classList.add('entering');
+  screen.classList.add('morphing-from-dial');
+  screen.classList.toggle('in-call', !!alreadyConnected);
+  screen.classList.add('open');
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      screen.classList.remove('entering');
+      screen.classList.remove('morphing-from-dial');
+    });
+  });
+
+  if (alreadyConnected) {
+    startCallTimer();
+  } else {
+    setTimeout(() => {
+      if (!screen.classList.contains('open')) return;
+      screen.classList.add('in-call');
+      document.getElementById('callTag').textContent = 'CONNECTED · SIM ' + simLineIndex;
+      startCallTimer();
+    }, 1100);
+  }
+}
+
+function closeCall(){
+  if (window.ObsidianNative) window.ObsidianNative.endCall();
+  const screen = document.getElementById('callScreen');
+  screen.classList.remove('open');
+  setTimeout(() => {
+    if (!screen.classList.contains('open')) {
+      resetInCallStates();
+      screen.classList.remove('in-call');
+    }
+  }, 480);
+}
+
+renderRecents();
+renderContacts();
+renderGlobalSearch();
+</script>
+</body>
+</html>
