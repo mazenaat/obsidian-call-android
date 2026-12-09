@@ -1,6 +1,11 @@
 package com.obsidian.call
 
 import android.os.Bundle
+import org.json.JSONObject
+import android.webkit.WebViewClient
+import android.webkit.WebView
+import android.webkit.WebChromeClient
+import android.webkit.JavascriptInterface
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -111,20 +116,71 @@ class ObsidianInCallService : InCallService() {
 }
 
 class InCallActivity : ComponentActivity() {
+    private lateinit var webView: WebView
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme {
-                val call = ObsidianInCallService.currentCall
-                if (call == null) {
-                    Column(Modifier.fillMaxSize().background(Color(0xFF090A0D)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("لا توجد مكالمة نشطة", color = Color.White)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+            android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        webView = WebView(this).apply {
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.allowContentAccess = false
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    super.onPageFinished(view, url)
+                    val call = ObsidianInCallService.currentCall ?: return
+                    val number = call.details.handle?.schemeSpecificPart.orEmpty()
+                    val name = call.details.callerDisplayName?.takeIf { it.isNotBlank() } ?: number.ifBlank { "Unknown caller" }
+                    val js = if (call.state == Call.STATE_RINGING) {
+                        "showAppleIncoming(${JSONObject.quote(name)},${JSONObject.quote(number)},'Incoming call','');"
+                    } else {
+                        "openCall(${JSONObject.quote(name)},${JSONObject.quote(number)},'CONNECTED','',true);"
                     }
-                } else {
-                    InCallScreen(call)
+                    evaluateJavascript(js, null)
+                }
+            }
+            addJavascriptInterface(CallScreenBridge(), "ObsidianNative")
+        }
+        setContentView(webView)
+        webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    inner class CallScreenBridge {
+        @JavascriptInterface fun requestData(): String = "{\"contacts\":[],\"recents\":[]}"
+        @JavascriptInterface fun placeCall(number: String) {
+            runOnUiThread { startActivity(Intent(Intent.ACTION_CALL, android.net.Uri.fromParts("tel", number, null))) }
+        }
+        @JavascriptInterface fun openSms(number: String) {
+            runOnUiThread { startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.fromParts("smsto", number, null))) }
+        }
+        @JavascriptInterface fun setMuted(muted: Boolean) { runOnUiThread { instanceOrNull()?.setMuted(muted) } }
+        @JavascriptInterface fun setSpeaker(enabled: Boolean) {
+            runOnUiThread {
+                instanceOrNull()?.setAudioRoute(if (enabled) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE)
+            }
+        }
+        @JavascriptInterface fun setHold(hold: Boolean) {
+            runOnUiThread {
+                val call = ObsidianInCallService.currentCall ?: return@runOnUiThread
+                if (hold) call.hold() else call.unhold()
+            }
+        }
+        @JavascriptInterface fun sendDtmf(tone: String) {
+            runOnUiThread {
+                val call = ObsidianInCallService.currentCall ?: return@runOnUiThread
+                tone.firstOrNull()?.let { digit ->
+                    call.playDtmfTone(digit)
+                    Handler(Looper.getMainLooper()).postDelayed({ call.stopDtmfTone() }, 120)
                 }
             }
         }
+        @JavascriptInterface fun answerCall() { runOnUiThread { ObsidianInCallService.currentCall?.answer(VideoProfile.STATE_AUDIO_ONLY) } }
+        @JavascriptInterface fun rejectCall() { runOnUiThread { ObsidianInCallService.currentCall?.reject(false, null) } }
+        @JavascriptInterface fun endCall() { runOnUiThread { ObsidianInCallService.currentCall?.disconnect() } }
     }
 }
 
