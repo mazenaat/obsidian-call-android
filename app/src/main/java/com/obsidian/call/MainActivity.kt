@@ -230,7 +230,7 @@ private fun ObsidianApp(initialNumber: String = "") {
                             val intent = Intent(ContactsContract.Intents.Insert.ACTION).setType(ContactsContract.RawContacts.CONTENT_TYPE)
                             context.startActivity(intent)
                         }
-                        "activity" -> ActivityPage(query, { query = it }, recents, ::startCall)
+                        "activity" -> ActivityPage(query, { query = it }, contacts, recents, ::startCall)
                         "privacy" -> PrivacyPage(
                             isDefaultDialer = isDefaultDialer,
                             onRequestDialer = {
@@ -375,22 +375,37 @@ private fun ContactsPage(query: String, onQuery: (String) -> Unit, contacts: Lis
 }
 
 @Composable
-private fun ActivityPage(query: String, onQuery: (String) -> Unit, recents: List<Recent>, onCall: (String) -> Unit) {
+private fun ActivityPage(
+    query: String,
+    onQuery: (String) -> Unit,
+    contacts: List<Contact>,
+    recents: List<Recent>,
+    onCall: (String) -> Unit
+) {
+    val filteredContacts = contacts.filter { query.isBlank() || it.name.contains(query, true) || it.number.contains(query) }
     val filteredRecents = recents.filter { query.isBlank() || it.name.contains(query, true) || it.detail.contains(query, true) || it.number.contains(query) }
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
         Brand("SEARCH")
         Text("البحث", Modifier.padding(top = 12.dp, bottom = 16.dp), color = TextMain, fontSize = 27.sp)
         SearchField(query, onQuery, "ابحث عن اسم أو رقم")
-        SectionHeader("نتائج سجل المكالمات", "الأحدث") {}
-        LazyColumn {
+        LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
+            if (filteredContacts.isNotEmpty()) {
+                item { SectionHeader("جهات الاتصال", "مطابقة") {} }
+                items(filteredContacts) { ContactRow(it, onCall) }
+            }
+            item { SectionHeader("سجل المكالمات", "الأحدث") {} }
             items(filteredRecents) { RecentRow(it, onCall) }
-            if (filteredRecents.isEmpty()) item {
-                Text(if (query.isBlank()) "اكتب اسماً أو رقماً للبحث في سجل المكالمات." else "لا توجد نتائج مطابقة.", Modifier.padding(18.dp), color = Muted, fontSize = 12.sp)
+            if (filteredContacts.isEmpty() && filteredRecents.isEmpty()) {
+                item {
+                    Text(
+                        if (query.isBlank()) "اكتب اسماً أو رقماً للبحث." else "لا توجد نتائج مطابقة.",
+                        Modifier.padding(18.dp), color = Muted, fontSize = 12.sp
+                    )
+                }
             }
         }
     }
 }
-
 @Composable
 private fun PrivacyPage(isDefaultDialer: Boolean, onRequestDialer: () -> Unit, onOpenSettings: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
