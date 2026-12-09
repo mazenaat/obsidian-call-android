@@ -2,6 +2,7 @@ package com.obsidian.call
 
 import android.os.Bundle
 import android.telecom.Call
+import android.telecom.CallAudioState
 import android.telecom.InCallService
 import android.telecom.VideoProfile
 import androidx.activity.ComponentActivity
@@ -30,6 +31,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 class ObsidianInCallService : InCallService() {
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
         currentCall = call
@@ -45,8 +56,8 @@ class ObsidianInCallService : InCallService() {
     }
 
     companion object {
-        @Volatile
-        var currentCall: Call? = null
+        @Volatile var currentCall: Call? = null
+        @Volatile var instance: ObsidianInCallService? = null
     }
 }
 
@@ -68,9 +79,13 @@ class InCallActivity : ComponentActivity() {
     }
 }
 
+private fun instanceOrNull(): ObsidianInCallService? = ObsidianInCallService.instance
+
 @Composable
 private fun InCallScreen(call: Call) {
     var state by remember(call) { mutableIntStateOf(call.state) }
+    var muted by remember(call) { androidx.compose.runtime.mutableStateOf(false) }
+    var speaker by remember(call) { androidx.compose.runtime.mutableStateOf(false) }
     DisposableEffect(call) {
         val callback = object : Call.Callback() {
             override fun onStateChanged(call: Call, newState: Int) {
@@ -96,6 +111,15 @@ private fun InCallScreen(call: Call) {
             Spacer(Modifier.height(14.dp))
             Button(onClick = { call.reject(false, null) }) { Text("رفض") }
         } else {
+            Button(onClick = { muted = !muted; instanceOrNull()?.setMuted(muted) }) { Text(if (muted) "إلغاء كتم الصوت" else "كتم الصوت") }
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = {
+                speaker = !speaker
+                instanceOrNull()?.setAudioRoute(if (speaker) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE)
+            }) { Text(if (speaker) "إيقاف مكبر الصوت" else "مكبر الصوت") }
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = { if (state == Call.STATE_HOLDING) call.unhold() else call.hold() }) { Text(if (state == Call.STATE_HOLDING) "استئناف" else "انتظار") }
+            Spacer(Modifier.height(18.dp))
             Button(onClick = { call.disconnect() }) { Text("إنهاء المكالمة") }
         }
     }
