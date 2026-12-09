@@ -559,4 +559,5 @@ private fun BottomNavigation(page: String, onPage: (String) -> Unit, modifier: M
             }
         }
     }
+    }
 }
