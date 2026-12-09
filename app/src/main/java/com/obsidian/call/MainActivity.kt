@@ -199,6 +199,7 @@ private fun ObsidianApp() {
                             onDigit = { digits += it },
                             onDelete = { if (digits.isNotEmpty()) digits = digits.dropLast(1) },
                             onCall = { if (digits.isNotBlank()) startCall(digits) else toast = "أدخل رقم الهاتف أولاً" },
+                            onQuickCall = ::startCall,
                             onContacts = ::openContacts,
                             onActivity = ::openActivity,
                             onSettings = { page = "privacy" },
@@ -235,7 +236,7 @@ private fun StatusStrip() {
 
 @Composable
 private fun HomePage(
-    digits: String, onDigit: (String) -> Unit, onDelete: () -> Unit, onCall: () -> Unit,
+    digits: String, onDigit: (String) -> Unit, onDelete: () -> Unit, onCall: () -> Unit, onQuickCall: (String) -> Unit,
     onContacts: () -> Unit, onActivity: () -> Unit, onSettings: () -> Unit, onToast: (String) -> Unit,
     query: String, onQuery: (String) -> Unit, contacts: List<Contact>, recents: List<Recent>
 ) {
@@ -253,6 +254,9 @@ private fun HomePage(
             }
             Spacer(Modifier.height(16.dp))
             SearchField(query, onQuery, "ابحث عن جهة اتصال أو رقم")
+            if (query.isNotBlank()) {
+                contacts.filter { it.name.contains(query, true) || it.number.contains(query) }.take(4).forEach { ContactRow(it, onQuickCall) }
+            }
             SectionHeader("المفضّلة", "عرض الكل", onContacts)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
                 contacts.filter { it.favorite }.take(3).forEach { ContactAvatar(it.initial, it.name.substringBefore(" "), true) { onContacts() } }
