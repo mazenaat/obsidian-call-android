@@ -1,7 +1,16 @@
 package com.obsidian.call
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.CallLog
+import android.provider.ContactsContract
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -38,6 +47,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val Bg = Color(0xFF090A0D)
 private val Panel = Color(0xFF17191F)
@@ -60,28 +74,87 @@ class MainActivity : ComponentActivity() {
 private data class Contact(val name: String, val number: String, val initial: String, val favorite: Boolean = false)
 private data class Recent(val name: String, val detail: String, val time: String, val missed: Boolean = false)
 
-private val sampleContacts = listOf(
-    Contact("محمد العريقي", "+967 777 123 456", "م", true),
-    Contact("علي أحمد", "+967 733 456 789", "ع", true),
-    Contact("أحمد", "+967 711 222 333", "أ"),
-    Contact("سارة", "+967 770 555 111", "س"),
-    Contact("سامي", "+967 777 000 222", "س")
-)
-private val sampleRecents = listOf(
-    Recent("محمد العريقي", "مكالمة صادرة · جوال", "10:42"),
-    Recent("ناصر", "مكالمة فائتة", "09:18", true),
-    Recent("علي أحمد", "واردة · 1 دقيقة و 36 ثانية", "08:05"),
-    Recent("خالد", "صادرة · لم يتم الرد", "أمس")
-)
+private fun loadContacts(context: Context): List<Contact> {
+    val result = mutableListOf<Contact>()
+    val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
+    context.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null, "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE LOCALIZED ASC")?.use { cursor ->
+        val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+        val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+        while (cursor.moveToNext()) {
+            val name = cursor.getString(nameIndex) ?: "بدون اسم"
+            val number = cursor.getString(numberIndex) ?: continue
+            result.add(Contact(name, number, name.firstOrNull()?.toString() ?: "؟"))
+        }
+    }
+    return result.distinctBy { it.number }
+}
+
+private fun loadRecents(context: Context): List<Recent> {
+    val result = mutableListOf<Recent>()
+    val projection = arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE)
+    context.contentResolver.query(CallLog.Calls.CONTENT_URI, projection, null, null, "${CallLog.Calls.DATE} DESC")?.use { cursor ->
+        val nameIndex = cursor.getColumnIndex(CallLog.Calls.CACHED_NAME)
+        val numberIndex = cursor.getColumnIndex(CallLog.Calls.NUMBER)
+        val typeIndex = cursor.getColumnIndex(CallLog.Calls.TYPE)
+        val dateIndex = cursor.getColumnIndex(CallLog.Calls.DATE)
+        while (cursor.moveToNext()) {
+            val number = cursor.getString(numberIndex) ?: ""
+            val name = cursor.getString(nameIndex) ?: number
+            val type = cursor.getInt(typeIndex)
+            val missed = type == CallLog.Calls.MISSED_TYPE
+            val detail = when (type) {
+                CallLog.Calls.INCOMING_TYPE -> "مكالمة واردة"
+                CallLog.Calls.OUTGOING_TYPE -> "مكالمة صادرة"
+                CallLog.Calls.MISSED_TYPE -> "مكالمة فائتة"
+                CallLog.Calls.REJECTED_TYPE -> "مكالمة مرفوضة"
+                else -> "مكالمة"
+            }
+            val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(cursor.getLong(dateIndex)))
+            result.add(Recent(name, detail, time, missed))
+        }
+    }
+    return result
+}
+
+private fun placePhoneCall(context: Context, number: String) {
+    val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(number)}"))
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(intent)
+}
 
 @Composable
 private fun ObsidianApp() {
     var page by remember { mutableStateOf("home") }
     var digits by remember { mutableStateOf("") }
     var toast by remember { mutableStateOf("") }
-    var calling by remember { mutableStateOf(false) }
-    var caller by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
+    var contacts by remember { mutableStateOf(emptyList<Contact>()) }
+    var recents by remember { mutableStateOf(emptyList<Recent>()) }
+    var pendingCall by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val contactsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { contacts = loadContacts(context); page = "contacts" } else toast = "يلزم السماح بالوصول إلى جهات الاتصال"
+    }
+    val callLogPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { recents = loadRecents(context); page = "activity" } else { recents = emptyList(); toast = "لم يتم منح إذن سجل المكالمات" }
+    }
+    val callPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && pendingCall.isNotBlank()) { try { placePhoneCall(context, pendingCall) } catch (_: Exception) { toast = "تعذر بدء المكالمة" } }
+        else toast = "لم يتم منح إذن إجراء المكالمات"
+    }
+    fun openContacts() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) { contacts = loadContacts(context); page = "contacts" }
+        else contactsPermission.launch(Manifest.permission.READ_CONTACTS)
+    }
+    fun openActivity() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) { recents = loadRecents(context); page = "activity" }
+        else callLogPermission.launch(Manifest.permission.READ_CALL_LOG)
+    }
+    fun startCall(number: String) {
+        pendingCall = number
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) { try { placePhoneCall(context, number) } catch (_: Exception) { toast = "تعذر بدء المكالمة" } }
+        else callPermission.launch(Manifest.permission.CALL_PHONE)
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Bg, surface = Panel, primary = GoldLight, onBackground = TextMain,
@@ -96,16 +169,21 @@ private fun ObsidianApp() {
                 StatusStrip()
                 AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "pages") { active ->
                     when (active) {
-                        "contacts" -> ContactsPage(query, { query = it }, { caller = it; calling = true })
-                        "activity" -> ActivityPage()
+                        "contacts" -> ContactsPage(query, { query = it }, contacts, ::startCall) {
+                            val intent = Intent(ContactsContract.Intents.Insert.ACTION).setType(ContactsContract.RawContacts.CONTENT_TYPE)
+                            context.startActivity(intent)
+                        }
+                        "activity" -> ActivityPage(recents)
                         "privacy" -> PlaceholderPage("الخصوصية", "مركز الخصوصية")
                         else -> HomePage(
                             digits = digits,
                             onDigit = { digits += it },
                             onDelete = { if (digits.isNotEmpty()) digits = digits.dropLast(1) },
-                            onCall = { if (digits.isNotBlank()) { caller = digits; calling = true } else toast = "أدخل رقم الهاتف أولاً" },
-                            onContacts = { page = "contacts" },
-                            onActivity = { page = "activity" },
+                            onCall = { if (digits.isNotBlank()) startCall(digits) else toast = "أدخل رقم الهاتف أولاً" },
+                            onContacts = ::openContacts,
+                            onActivity = ::openActivity,
+                            contacts = contacts,
+                            recents = recents,
                             onToast = { toast = it },
                             query = query,
                             onQuery = { query = it }
@@ -114,7 +192,6 @@ private fun ObsidianApp() {
                 }
             }
             BottomNavigation(page, { page = it }, Modifier.align(Alignment.BottomCenter))
-            if (calling) CallOverlay(caller, onEnd = { calling = false; toast = "انتهت المكالمة" })
             if (toast.isNotBlank()) {
                 Surface(
                     Modifier.align(Alignment.BottomCenter).padding(bottom = 104.dp),
@@ -140,7 +217,7 @@ private fun StatusStrip() {
 private fun HomePage(
     digits: String, onDigit: (String) -> Unit, onDelete: () -> Unit, onCall: () -> Unit,
     onContacts: () -> Unit, onActivity: () -> Unit, onToast: (String) -> Unit,
-    query: String, onQuery: (String) -> Unit
+    query: String, onQuery: (String) -> Unit, contacts: List<Contact>, recents: List<Recent>
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(bottom = 96.dp),
@@ -158,8 +235,8 @@ private fun HomePage(
             SearchField(query, onQuery, "ابحث عن جهة اتصال أو رقم")
             SectionHeader("المفضّلة", "عرض الكل", onContacts)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
-                sampleContacts.filter { it.favorite }.forEach { ContactAvatar(it.initial, it.name.substringBefore(" "), true) }
-                ContactAvatar("+", "إضافة") { onToast("إضافة جهة اتصال") }
+                contacts.take(3).forEach { ContactAvatar(it.initial, it.name.substringBefore(" "), it.favorite) { onContacts() } }
+                ContactAvatar("+", "إضافة") { onToast("افتح الأشخاص لإضافة جهة اتصال") }
             }
             GlassPanel(Modifier.fillMaxWidth().padding(top = 18.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -198,39 +275,41 @@ private fun HomePage(
             }
             SectionHeader("آخر المكالمات", "السجل الكامل", onActivity)
         }
-        items(sampleRecents.take(2)) { RecentRow(it) }
+        items(recents.take(2)) { RecentRow(it) }
     }
 }
 
 @Composable
-private fun ContactsPage(query: String, onQuery: (String) -> Unit, onCall: (String) -> Unit) {
+private fun ContactsPage(query: String, onQuery: (String) -> Unit, contacts: List<Contact>, onCall: (String) -> Unit, onAdd: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Brand("PEOPLE")
-            RoundIcon(Icons.Default.PersonAdd) { /* native contact creation will be wired in next milestone */ }
+            RoundIcon(Icons.Default.PersonAdd, onAdd)
         }
         Text("جهات الاتصال", Modifier.padding(top = 12.dp, bottom = 16.dp), color = TextMain, fontSize = 27.sp)
         SearchField(query, onQuery, "ابحث في جهات الاتصال")
         LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
             item { Text("المفضّلة", Modifier.padding(top = 16.dp, bottom = 6.dp), color = GoldLight, fontSize = 11.sp) }
-            items(sampleContacts.filter { it.favorite && (query.isBlank() || it.name.contains(query) || it.number.contains(query)) }) { contact ->
+            items(contacts.filter { it.favorite && (query.isBlank() || it.name.contains(query, true) || it.number.contains(query)) }) { contact ->
                 ContactRow(contact, onCall)
             }
-            items(sampleContacts.filter { !it.favorite && (query.isBlank() || it.name.contains(query) || it.number.contains(query)) }) { contact ->
+            items(contacts.filter { !it.favorite && (query.isBlank() || it.name.contains(query, true) || it.number.contains(query)) }) { contact ->
                 ContactRow(contact, onCall)
             }
+            if (contacts.isEmpty()) item { Text("لا توجد جهات اتصال أو لم يتم منح الإذن بعد.", Modifier.padding(18.dp), color = Muted, fontSize = 12.sp) }
         }
     }
 }
 
 @Composable
-private fun ActivityPage() {
+private fun ActivityPage(recents: List<Recent>) {
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
         Brand("ACTIVITY")
         Text("النشاط", Modifier.padding(top = 12.dp, bottom = 16.dp), color = TextMain, fontSize = 27.sp)
         SearchField("", {}, "ابحث في سجل المكالمات")
-        SectionHeader("اليوم", "كل المكالمات") {}
-        LazyColumn { items(sampleRecents) { RecentRow(it) } }
+        SectionHeader("المكالمات الأخيرة", "تحديث") {}
+        LazyColumn { items(recents) { RecentRow(it) } }
+        if (recents.isEmpty()) Text("لا يوجد سجل متاح أو لم يتم منح الإذن.", Modifier.padding(18.dp), color = Muted, fontSize = 12.sp)
     }
 }
 
