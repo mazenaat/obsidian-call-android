@@ -180,11 +180,6 @@ private fun ObsidianApp(initialNumber: String = "") {
         ) {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                 StatusStrip()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !isDefaultDialer && roleManager != null) {
-                    TextButton(onClick = { roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER)) }) {
-                        Text("تعيين OBSIDIAN CALL كتطبيق الاتصال الافتراضي", color = GoldLight, fontSize = 11.sp)
-                    }
-                }
                 AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "pages") { active ->
                     when (active) {
                         "contacts" -> ContactsPage(query, { query = it }, contacts, ::startCall) {
@@ -192,10 +187,18 @@ private fun ObsidianApp(initialNumber: String = "") {
                             context.startActivity(intent)
                         }
                         "activity" -> ActivityPage(query, { query = it }, recents, ::startCall)
-                        "privacy" -> PrivacyPage(isDefaultDialer) {
-                            val settingsIntent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-                            context.startActivity(settingsIntent)
-                        }
+                        "privacy" -> PrivacyPage(
+                            isDefaultDialer = isDefaultDialer,
+                            onRequestDialer = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && roleManager?.isRoleAvailable(RoleManager.ROLE_DIALER) == true) {
+                                    roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
+                                }
+                            },
+                            onOpenSettings = {
+                                val settingsIntent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                                context.startActivity(settingsIntent)
+                            }
+                        )
                         else -> HomePage(
                             digits = digits,
                             onDigit = { digits += it },
@@ -230,10 +233,7 @@ private fun ObsidianApp(initialNumber: String = "") {
 
 @Composable
 private fun StatusStrip() {
-    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("OBSIDIAN", color = GoldLight, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
-        Text("CALL SYSTEM", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
-    }
+    Spacer(Modifier.height(24.dp))
 }
 
 @Composable
@@ -248,12 +248,14 @@ private fun HomePage(
     ) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
+                Brand("CALL")
+                RoundIcon(Icons.Default.Settings, onSettings)
+            }
+            Spacer(Modifier.height(25.dp))
+            Column {
                     Text("مساء الخير", color = Muted, fontSize = 11.sp)
                     Text("اتصالك،\nبهدوء أكثر.", color = TextMain, fontSize = 27.sp, lineHeight = 37.sp, fontWeight = FontWeight.Medium)
                 }
-                RoundIcon(Icons.Default.Settings, onSettings)
-            }
             Spacer(Modifier.height(16.dp))
             SearchField(query, onQuery, "ابحث عن جهة اتصال أو رقم")
             if (query.isNotBlank()) {
@@ -343,13 +345,19 @@ private fun ActivityPage(query: String, onQuery: (String) -> Unit, recents: List
 }
 
 @Composable
-private fun PrivacyPage(isDefaultDialer: Boolean, onOpenSettings: () -> Unit) {
+private fun PrivacyPage(isDefaultDialer: Boolean, onRequestDialer: () -> Unit, onOpenSettings: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
         Brand("PRIVACY & DEVICE")
         Text("الخصوصية والإعدادات", Modifier.padding(top = 18.dp), color = TextMain, fontSize = 25.sp)
+        Text("تطبيق الاتصال الافتراضي", Modifier.padding(top = 22.dp, bottom = 10.dp), color = GoldLight, fontSize = 13.sp)
+        Text(if (isDefaultDialer) "OBSIDIAN CALL هو تطبيق الاتصال الافتراضي." else "لم يتم تعيين OBSIDIAN CALL كتطبيق الاتصال الافتراضي بعد.", Modifier.padding(top = 4.dp), color = if (isDefaultDialer) Green else GoldLight, fontSize = 12.sp)
+        if (!isDefaultDialer) {
+            Button(onClick = onRequestDialer, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+                Text("طلب تعيينه كتطبيق الاتصال الافتراضي")
+            }
+        }
         Text("صلاحيات التطبيق", Modifier.padding(top = 22.dp, bottom = 10.dp), color = GoldLight, fontSize = 13.sp)
-        Text("جهات الاتصال وسجل المكالمات وإجراء الاتصالات تُطلب عند استخدام كل ميزة، ولا تُرسل بياناتك إلى خادم خارجي.", color = Muted, fontSize = 12.sp, lineHeight = 20.sp)
-        Text(if (isDefaultDialer) "OBSIDIAN CALL هو تطبيق الاتصال الافتراضي." else "لم يتم تعيين OBSIDIAN CALL كتطبيق الاتصال الافتراضي بعد.", Modifier.padding(top = 20.dp), color = if (isDefaultDialer) Green else GoldLight, fontSize = 12.sp)
+        Text("جهات الاتصال وسجل المكالمات وإجراء الاتصالات تُطلب عند استخدام كل ميزة. بياناتك لا تُرسل إلى خادم خارجي.", color = Muted, fontSize = 12.sp, lineHeight = 20.sp)
         Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth().padding(top = 20.dp)) {
             Text("إدارة أذونات التطبيق من إعدادات Android")
         }
