@@ -234,7 +234,7 @@ private fun ObsidianApp(initialNumber: String = "") {
                         "privacy" -> PrivacyPage(
                             isDefaultDialer = isDefaultDialer,
                             onRequestDialer = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && roleManager?.isRoleAvailable(RoleManager.ROLE_DIALER) == true) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_DIALER)) {
                                     roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
                                 }
                             },
