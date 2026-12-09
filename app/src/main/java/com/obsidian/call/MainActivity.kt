@@ -59,7 +59,10 @@ class MainActivity : ComponentActivity() {
         val needed = mutableListOf<String>()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED)
             needed += Manifest.permission.READ_CONTACTS
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED)
+        val roleManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) getSystemService(RoleManager::class.java) else null
+        val isDefaultDialer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            roleManager?.isRoleHeld(RoleManager.ROLE_DIALER) == true
+        if (isDefaultDialer && ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED)
             needed += Manifest.permission.READ_CALL_LOG
         if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), REQ_DATA)
     }
@@ -184,6 +187,15 @@ class MainActivity : ComponentActivity() {
             }
         }
         return rows
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_DIALER_ROLE && resultCode == Activity.RESULT_OK) {
+            requestDataPermissions()
+            refreshPageData()
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
