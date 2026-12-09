@@ -1683,8 +1683,10 @@ function declineIncomingCall(){
 }
 
 function acceptIncomingCall(){
+  const inc = pendingIncoming || { who: 'Unknown caller', num: '', note: '' };
   document.getElementById('appleIncomingScreen').classList.remove('open');
   if (window.ObsidianNative) window.ObsidianNative.answerCall();
+  openCall(inc.who, inc.num, 'CONNECTED', inc.note || '', true);
 }
 
 function simCall(type){
