@@ -130,6 +130,7 @@ private fun instanceOrNull(): ObsidianInCallService? = ObsidianInCallService.ins
 
 @Composable
 private fun InCallScreen(call: Call) {
+    val activity = LocalContext.current as? ComponentActivity
     var state by remember(call) { mutableIntStateOf(call.state) }
     var muted by remember(call) { androidx.compose.runtime.mutableStateOf(false) }
     var speaker by remember(call) { androidx.compose.runtime.mutableStateOf(false) }
@@ -171,7 +172,7 @@ private fun InCallScreen(call: Call) {
             .padding(horizontal = 28.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("‹", Modifier.align(Alignment.Start).clickable { call.disconnect() }.padding(8.dp), color = Color.White, fontSize = 28.sp)
+        Text("‹", Modifier.align(Alignment.Start).clickable { activity?.finish() }.padding(8.dp), color = Color.White, fontSize = 28.sp)
         Spacer(Modifier.height(54.dp))
         androidx.compose.foundation.layout.Box(
             Modifier.size(112.dp).background(
