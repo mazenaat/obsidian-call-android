@@ -1,6 +1,12 @@
 package com.obsidian.call
 
 import android.os.Bundle
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Build
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
@@ -40,6 +46,13 @@ class ObsidianInCallService : InCallService() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CHANNEL_ID, "مكالمات OBSIDIAN", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "إشعارات المكالمات الواردة والجارية"
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
     }
 
     override fun onDestroy() {
@@ -50,18 +63,44 @@ class ObsidianInCallService : InCallService() {
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
         currentCall = call
-        val intent = android.content.Intent(this, InCallActivity::class.java).apply {
-            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        }
-        startActivity(intent)
+        showCallNotification(call)
     }
 
     override fun onCallRemoved(call: Call) {
-        if (currentCall === call) currentCall = null
+        if (currentCall === call) {
+            currentCall = null
+            getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+        }
         super.onCallRemoved(call)
     }
 
+    private fun showCallNotification(call: Call) {
+        val launch = Intent(this, InCallActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val pending = PendingIntent.getActivity(
+            this, NOTIFICATION_ID, launch,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val incoming = call.state == Call.STATE_RINGING
+        val title = call.details.callerDisplayName?.takeIf { it.isNotBlank() }
+            ?: call.details.handle?.schemeSpecificPart.orEmpty().ifBlank { "رقم غير معروف" }
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.sym_action_call)
+            .setContentTitle(if (incoming) "مكالمة واردة" else "مكالمة جارية")
+            .setContentText(title)
+            .setCategory(Notification.CATEGORY_CALL)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setContentIntent(pending)
+            .apply { if (incoming) setFullScreenIntent(pending, true) }
+            .build()
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+    }
+
     companion object {
+        private const val CHANNEL_ID = "obsidian_calls"
+        private const val NOTIFICATION_ID = 701
         @Volatile var currentCall: Call? = null
         @Volatile var instance: ObsidianInCallService? = null
     }
