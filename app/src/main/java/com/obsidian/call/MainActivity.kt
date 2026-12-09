@@ -22,6 +22,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,9 +32,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -48,10 +49,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 private val Bg = Color(0xFF090A0D)
 private val Panel = Color(0xFF17191F)
@@ -195,7 +198,26 @@ private fun ObsidianApp(initialNumber: String = "") {
         ) {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                 StatusStrip()
-                AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "pages") { active ->
+                AnimatedContent(
+                    targetState = page,
+                    modifier = Modifier.weight(1f).pointerInput(page) {
+                        var drag = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { _, amount -> drag += amount },
+                            onDragEnd = {
+                                if (abs(drag) > 80f) {
+                                    val order = listOf("home", "contacts", "privacy", "activity")
+                                    val index = order.indexOf(page).coerceAtLeast(0)
+                                    val next = (index + if (drag < 0f) 1 else -1).coerceIn(0, order.lastIndex)
+                                    page = order[next]
+                                }
+                                drag = 0f
+                            }
+                        )
+                    },
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "pages"
+                ) { active ->
                     when (active) {
                         "contacts" -> ContactsPage(query, { query = it }, contacts, ::startCall) {
                             val intent = Intent(ContactsContract.Intents.Insert.ACTION).setType(ContactsContract.RawContacts.CONTENT_TYPE)
@@ -347,15 +369,18 @@ private fun ContactsPage(query: String, onQuery: (String) -> Unit, contacts: Lis
 
 @Composable
 private fun ActivityPage(query: String, onQuery: (String) -> Unit, recents: List<Recent>, onCall: (String) -> Unit) {
-    val filteredRecents = recents.filter { query.isBlank() || it.name.contains(query, true) || it.detail.contains(query, true) }
+    val filteredRecents = recents.filter { query.isBlank() || it.name.contains(query, true) || it.detail.contains(query, true) || it.number.contains(query) }
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
-        Brand("ACTIVITY")
-        Text("النشاط", Modifier.padding(top = 12.dp, bottom = 16.dp), color = TextMain, fontSize = 27.sp)
-        SearchField(query, onQuery, "ابحث في سجل المكالمات")
-        SectionHeader("المكالمات الأخيرة", "الكل") {}
-        LazyColumn { items(filteredRecents) { RecentRow(it, onCall) } }
-        if (recents.isEmpty()) Text("لا يوجد سجل متاح أو لم يتم منح الإذن.", Modifier.padding(18.dp), color = Muted, fontSize = 12.sp)
-        else if (filteredRecents.isEmpty()) Text("لا توجد نتائج مطابقة.", Modifier.padding(18.dp), color = Muted, fontSize = 12.sp)
+        Brand("SEARCH")
+        Text("البحث", Modifier.padding(top = 12.dp, bottom = 16.dp), color = TextMain, fontSize = 27.sp)
+        SearchField(query, onQuery, "ابحث عن اسم أو رقم")
+        SectionHeader("نتائج سجل المكالمات", "الأحدث") {}
+        LazyColumn {
+            items(filteredRecents) { RecentRow(it, onCall) }
+            if (filteredRecents.isEmpty()) item {
+                Text(if (query.isBlank()) "اكتب اسماً أو رقماً للبحث في سجل المكالمات." else "لا توجد نتائج مطابقة.", Modifier.padding(18.dp), color = Muted, fontSize = 12.sp)
+            }
+        }
     }
 }
 
@@ -471,13 +496,33 @@ private fun RecentRow(item: Recent, onCall: (String) -> Unit) {
 
 @Composable
 private fun BottomNavigation(page: String, onPage: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().height(91.dp).background(Color(0xEE0D0E12)).border(width = 1.dp, color = Color(0x12FFFFFF)), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        val items = listOf(Triple("home", Icons.Default.Home, "الرئيسية"), Triple("contacts", Icons.Default.Contacts, "الأشخاص"), Triple("activity", Icons.Default.History, "النشاط"), Triple("privacy", Icons.Default.Lock, "الخصوصية"))
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp)
+            .height(76.dp).clip(CircleShape)
+            .background(Brush.linearGradient(listOf(Color(0xF026282D), Color(0xEA101116))))
+            .border(1.dp, Color(0x30FFFFFF), CircleShape)
+            .padding(horizontal = 7.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val items = listOf(
+            Triple("home", Icons.Default.Dialpad, "الاتصال"),
+            Triple("contacts", Icons.Default.Contacts, "الأشخاص"),
+            Triple("privacy", Icons.Default.Settings, "الإعدادات"),
+            Triple("activity", Icons.Default.Search, "البحث")
+        )
         items.forEach { (id, icon, label) ->
-            Column(Modifier.weight(1f).fillMaxHeight().clickable { onPage(id) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(icon, null, tint = if (page == id) GoldLight else Color(0xFF777A84), modifier = Modifier.size(20.dp))
-                Spacer(Modifier.height(5.dp))
-                Text(label, color = if (page == id) GoldLight else Color(0xFF777A84), fontSize = 9.sp)
+            val selected = page == id
+            Column(
+                Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+                    .background(if (selected) Color(0x24C6A86B) else Color.Transparent)
+                    .clickable { onPage(id) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(icon, null, tint = if (selected) GoldLight else Color(0xFF858791), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.height(4.dp))
+                Text(label, color = if (selected) GoldLight else Color(0xFF858791), fontSize = 9.sp)
             }
         }
     }
