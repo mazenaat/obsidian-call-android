@@ -528,6 +528,7 @@ private fun RecentRow(item: Recent, onCall: (String) -> Unit) {
 
 @Composable
 private fun BottomNavigation(page: String, onPage: (String) -> Unit, modifier: Modifier = Modifier) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Row(
         modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp)
             .height(76.dp).clip(CircleShape)
