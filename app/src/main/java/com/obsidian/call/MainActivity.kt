@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
         contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             projection, null, null,
-            "\${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE LOCALIZED ASC"
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE LOCALIZED ASC"
         )?.use { cursor ->
             val nameCol = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
             val numberCol = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
@@ -151,7 +151,7 @@ class MainActivity : ComponentActivity() {
         val rows = JSONArray()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return rows
         val projection = arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION)
-        contentResolver.query(CallLog.Calls.CONTENT_URI, projection, null, null, "\${CallLog.Calls.DATE} DESC")?.use { cursor ->
+        contentResolver.query(CallLog.Calls.CONTENT_URI, projection, null, null, "${CallLog.Calls.DATE} DESC")?.use { cursor ->
             val nameCol = cursor.getColumnIndex(CallLog.Calls.CACHED_NAME)
             val numberCol = cursor.getColumnIndex(CallLog.Calls.NUMBER)
             val typeCol = cursor.getColumnIndex(CallLog.Calls.TYPE)
@@ -175,7 +175,7 @@ class MainActivity : ComponentActivity() {
                     put("calls", JSONArray().put(JSONObject().apply {
                         put("id", cursor.getLong(dateCol).toString())
                         put("dir", direction)
-                        put("type", if (missed) "Missed call" else "Call · \${duration}s")
+                        put("type", if (missed) "Missed call" else "Call · ${duration}s")
                         put("when", time)
                         put("recTitle", JSONObject.NULL)
                         put("duration", JSONObject.NULL)
