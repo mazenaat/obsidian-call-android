@@ -539,8 +539,8 @@ private fun BottomNavigation(page: String, onPage: (String) -> Unit, modifier: M
         verticalAlignment = Alignment.CenterVertically
     ) {
         val items = listOf(
-            Triple("home", Icons.Default.Dialpad, "الاتصال"),
-            Triple("contacts", Icons.Default.Contacts, "الأشخاص"),
+            Triple("home", Icons.Default.Dialpad, "لوحة الأرقام"),
+            Triple("contacts", Icons.Default.Contacts, "جهات الاتصال"),
             Triple("privacy", Icons.Default.Settings, "الإعدادات"),
             Triple("activity", Icons.Default.Search, "البحث")
         )
