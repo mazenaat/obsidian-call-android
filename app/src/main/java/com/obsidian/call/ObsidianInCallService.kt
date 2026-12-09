@@ -140,7 +140,7 @@ class InCallActivity : ComponentActivity() {
                     } else {
                         "openCall(${JSONObject.quote(name)},${JSONObject.quote(number)},'CONNECTED','',true);"
                     }
-                    evaluateJavascript(js, null)
+                    view.evaluateJavascript(js, null)
                 }
             }
             addJavascriptInterface(CallScreenBridge(), "ObsidianNative")
