@@ -69,7 +69,13 @@ private val Red = Color(0xFFE87979)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ObsidianApp() }
+        setContent { ObsidianApp(intent?.data?.schemeSpecificPart.orEmpty()) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        setContent { ObsidianApp(intent.data?.schemeSpecificPart.orEmpty()) }
     }
 }
 
@@ -127,9 +133,9 @@ private fun placePhoneCall(context: Context, number: String) {
 }
 
 @Composable
-private fun ObsidianApp() {
+private fun ObsidianApp(initialNumber: String = "") {
     var page by remember { mutableStateOf("home") }
-    var digits by remember { mutableStateOf("") }
+    var digits by remember { mutableStateOf(initialNumber) }
     var toast by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var contacts by remember { mutableStateOf(emptyList<Contact>()) }
