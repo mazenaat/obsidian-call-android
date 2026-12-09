@@ -189,7 +189,7 @@ private fun ObsidianApp() {
                             val intent = Intent(ContactsContract.Intents.Insert.ACTION).setType(ContactsContract.RawContacts.CONTENT_TYPE)
                             context.startActivity(intent)
                         }
-                        "activity" -> ActivityPage(recents)
+                        "activity" -> ActivityPage(query, { query = it }, recents)
                         "privacy" -> PrivacyPage(isDefaultDialer) {
                             val settingsIntent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
                             context.startActivity(settingsIntent)
@@ -323,14 +323,16 @@ private fun ContactsPage(query: String, onQuery: (String) -> Unit, contacts: Lis
 }
 
 @Composable
-private fun ActivityPage(recents: List<Recent>) {
+private fun ActivityPage(query: String, onQuery: (String) -> Unit, recents: List<Recent>) {
+    val filteredRecents = recents.filter { query.isBlank() || it.name.contains(query, true) || it.detail.contains(query, true) }
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
         Brand("ACTIVITY")
         Text("النشاط", Modifier.padding(top = 12.dp, bottom = 16.dp), color = TextMain, fontSize = 27.sp)
-        SearchField("", {}, "ابحث في سجل المكالمات")
-        SectionHeader("المكالمات الأخيرة", "تحديث") {}
-        LazyColumn { items(recents) { RecentRow(it) } }
+        SearchField(query, onQuery, "ابحث في سجل المكالمات")
+        SectionHeader("المكالمات الأخيرة", "الكل") {}
+        LazyColumn { items(filteredRecents) { RecentRow(it) } }
         if (recents.isEmpty()) Text("لا يوجد سجل متاح أو لم يتم منح الإذن.", Modifier.padding(18.dp), color = Muted, fontSize = 12.sp)
+        else if (filteredRecents.isEmpty()) Text("لا توجد نتائج مطابقة.", Modifier.padding(18.dp), color = Muted, fontSize = 12.sp)
     }
 }
 
