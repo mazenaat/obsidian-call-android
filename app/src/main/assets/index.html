@@ -840,9 +840,7 @@ button:active,
     <button class="key" data-n="#">#</button>
    </div>
    <div class="call-trigger-row">
-    <button class="sim-mini" onclick="simCall('private')">Test Private</button>
     <button class="call-circle" onclick="dialOut()">Call</button>
-    <button class="sim-mini" onclick="simCall('vip')">Test VIP</button>
    </div>
   </section>
 
@@ -850,7 +848,6 @@ button:active,
   <section class="page" data-page="1">
    <div class="header-space">
     <div class="page-title">Recents</div>
-    <button class="mini-btn" onclick="simCall('unknown')">Test Unknown</button>
    </div>
    <div class="muted">Tap name/number to call directly · Tap (i) for note, messages &amp; recordings</div>
    <input class="searchbox" id="recentSearch" placeholder="⌕   Search number or note" oninput="renderRecents()">
@@ -1694,36 +1691,6 @@ function acceptIncomingCall(){
   openCall(inc.who, inc.num, 'CONNECTED', inc.note || '', true);
 }
 
-function simCall(type){
-  if (type === 'private') {
-    if (document.getElementById('rPrivate').checked) {
-      recents.unshift({
-        id: Date.now(), name: 'Private Number', number: 'Hidden ID', time: 'Now', status: 'blocked',
-        note: 'Blocked: Private / Unknown ID',
-        calls: [{ id: 'cb_' + Date.now(), dir: 'Incoming', type: 'Auto-blocked', when: 'Just now', recTitle: null, duration: null }]
-      });
-      renderRecents();
-      showNotice('Blocked hidden caller ID');
-    } else {
-      showAppleIncoming('Private Number', 'Hidden ID', 'Private Caller · Incoming', 'Hidden ID rule is off');
-    }
-  } else if (type === 'unknown') {
-    if (document.getElementById('rUnsaved').checked) {
-      recents.unshift({
-        id: Date.now(), name: '+1 555 017 6640', number: '+1 555 017 6640', time: 'Now', status: 'blocked',
-        note: 'Blocked: Unsaved number',
-        calls: [{ id: 'cu_' + Date.now(), dir: 'Incoming', type: 'Auto-blocked', when: 'Just now', recTitle: null, duration: null }]
-      });
-      renderRecents();
-      showNotice('Blocked unsaved number');
-    } else {
-      showAppleIncoming('Unsaved Number', '+1 555 017 6640', 'Incoming Call', 'No note saved');
-    }
-  } else if (type === 'vip') {
-    const noteText = document.getElementById('rShowNote').checked ? 'Confirm delivery schedule' : 'Incoming call note hidden in settings';
-    showAppleIncoming('Alex Morgan', '+1 555 014 8920', 'VIP · Incoming Call', noteText);
-  }
-}
 
 function dialOut(){
   const target = (value || '').trim();
