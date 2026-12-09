@@ -10,6 +10,7 @@ import android.os.Build
 import android.app.role.RoleManager
 import android.provider.CallLog
 import android.provider.ContactsContract
+import android.telecom.TelecomManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -123,9 +124,15 @@ private fun loadRecents(context: Context): List<Recent> {
 }
 
 private fun placePhoneCall(context: Context, number: String) {
-    val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(number)}"))
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    context.startActivity(intent)
+    val roleManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) context.getSystemService(RoleManager::class.java) else null
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && roleManager?.isRoleHeld(RoleManager.ROLE_DIALER) == true) {
+        val telecomManager = context.getSystemService(TelecomManager::class.java)
+        telecomManager.placeCall(Uri.fromParts("tel", number, null), Bundle())
+    } else {
+        val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(number)}"))
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
 }
 
 @Composable
