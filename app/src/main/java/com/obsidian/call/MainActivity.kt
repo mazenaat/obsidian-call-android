@@ -186,6 +186,13 @@ private fun ObsidianApp(initialNumber: String = "") {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) { try { placePhoneCall(context, number) } catch (_: Exception) { toast = "تعذر بدء المكالمة" } }
         else callPermission.launch(Manifest.permission.CALL_PHONE)
     }
+    fun navigateTo(target: String) {
+        when (target) {
+            "contacts" -> openContacts()
+            "activity" -> openActivity()
+            else -> page = target
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Bg, surface = Panel, primary = GoldLight, onBackground = TextMain,
@@ -209,7 +216,7 @@ private fun ObsidianApp(initialNumber: String = "") {
                                     val order = listOf("home", "contacts", "privacy", "activity")
                                     val index = order.indexOf(page).coerceAtLeast(0)
                                     val next = (index + if (drag < 0f) 1 else -1).coerceIn(0, order.lastIndex)
-                                    page = order[next]
+                                    navigateTo(order[next])
                                 }
                                 drag = 0f
                             }
@@ -254,7 +261,7 @@ private fun ObsidianApp(initialNumber: String = "") {
                     }
                 }
             }
-            BottomNavigation(page, { page = it }, Modifier.align(Alignment.BottomCenter))
+            BottomNavigation(page, ::navigateTo, Modifier.align(Alignment.BottomCenter))
             if (toast.isNotBlank()) {
                 Surface(
                     Modifier.align(Alignment.BottomCenter).padding(bottom = 104.dp),
