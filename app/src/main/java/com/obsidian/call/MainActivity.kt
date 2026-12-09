@@ -420,7 +420,12 @@ private fun GlassPanel(modifier: Modifier = Modifier, content: @Composable Colum
 @Composable
 private fun ContactAvatar(initial: String, name: String, gold: Boolean = false, onClick: (() -> Unit)? = null) {
     Column(Modifier.width(65.dp).clickable(enabled = onClick != null) { onClick?.invoke() }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(54.dp).clip(CircleShape).background(if (gold) Brush.linearGradient(listOf(Color(0xFF806B4A), Color(0xFF29251F))) else Brush.linearGradient(listOf(Color(0xFF41434B), Color(0xFF202127))).border(1.dp, if (gold) Gold else Line, CircleShape), Alignment.Center) {
+        Box(
+            Modifier.size(54.dp).clip(CircleShape)
+                .background(if (gold) Brush.linearGradient(listOf(Color(0xFF806B4A), Color(0xFF29251F))) else Brush.linearGradient(listOf(Color(0xFF41434B), Color(0xFF202127))))
+                .border(1.dp, if (gold) Gold else Line, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
             Text(initial, color = TextMain, fontSize = 17.sp)
         }
         Text(name, color = Color(0xFFC8C8CD), fontSize = 10.sp, maxLines = 1)
