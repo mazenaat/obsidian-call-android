@@ -73,21 +73,9 @@ class MainActivity : ComponentActivity() {
                     android.util.Log.d("OBSIDIAN_WEB", "Loaded " + url)
                     refreshPageData()
                     injectDefaultDialerControl()
-                    injectTouchDiagnostics()
                 }
             }
             addJavascriptInterface(AndroidBridge(), "ObsidianNative")
-            var nativeTouchReported = false
-            setOnTouchListener { _, event ->
-                if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
-                    android.util.Log.d("OBSIDIAN_TOUCH", "Native WebView received ACTION_DOWN")
-                    if (!nativeTouchReported) {
-                        nativeTouchReported = true
-                        runOnUiThread { Toast.makeText(this@MainActivity, "OBSIDIAN: Android touch received", Toast.LENGTH_LONG).show() }
-                    }
-                }
-                false
-            }
         }
         setContentView(webView)
         ViewCompat.setOnApplyWindowInsetsListener(webView) { view, windowInsets ->
@@ -106,30 +94,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun injectTouchDiagnostics() {
-        val js = """
-            (function() {
-              if (document.getElementById('obsidianDiagnosticPanel')) return;
-              const panel = document.createElement('div');
-              panel.id = 'obsidianDiagnosticPanel';
-              panel.style.cssText = 'position:fixed;top:4px;left:4px;right:4px;z-index:2147483647;background:rgba(0,0,0,.88);color:#f5f3ee;border:1px solid #d4b46a;border-radius:10px;padding:7px 10px;font:11px/1.45 monospace;pointer-events:none;white-space:pre-wrap;';
-              panel.textContent = 'OBSIDIAN DIAGNOSTIC · starting';
-              document.documentElement.appendChild(panel);
-              let touches = 0;
-              function update(last) {
-                panel.textContent = 'OBSIDIAN DIAGNOSTIC\\nHTML: loaded · JS start: ' + !!window.__obsidianScriptStarted + ' · JS init: ' + !!window.__obsidianInitComplete + '\\nTouch events: ' + touches + ' · Last: ' + (last || 'none') + '\\nError: ' + (window.__obsidianLastError || 'none');
-              }
-              ['pointerdown','touchstart','click'].forEach(function(type) {
-                document.addEventListener(type, function(e) {
-                  if (type === 'pointerdown' || type === 'touchstart') touches++;
-                  update(type + ' → ' + ((e.target && (e.target.id || e.target.tagName)) || 'unknown'));
-                }, true);
-              });
-              update('waiting for touch');
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(js, null)
-    }
     private fun requestDataPermissions() {
         val needed = mutableListOf<String>()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED)
