@@ -73,6 +73,23 @@ class ObsidianInCallService : InCallService() {
         super.onCallAdded(call)
         currentCall = call
         showCallNotification(call)
+
+        // Outgoing calls originate from OBSIDIAN CALL. Bring its own in-call
+        // screen forward instead of leaving the user on the system dialer UI.
+        if (call.state != Call.STATE_RINGING) {
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (currentCall === call && call.state != Call.STATE_DISCONNECTED) {
+                    val launch = Intent(this, InCallActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    }
+                    try {
+                        startActivity(launch)
+                    } catch (error: Exception) {
+                        android.util.Log.e("OBSIDIAN_CALL", "Could not open in-call UI", error)
+                    }
+                }
+            }, 250)
+        }
     }
 
     override fun onCallRemoved(call: Call) {
@@ -135,10 +152,15 @@ class InCallActivity : ComponentActivity() {
                     val call = ObsidianInCallService.currentCall ?: return
                     val number = call.details.handle?.schemeSpecificPart.orEmpty()
                     val name = call.details.callerDisplayName?.takeIf { it.isNotBlank() } ?: number.ifBlank { "Unknown caller" }
-                    val js = if (call.state == Call.STATE_RINGING) {
-                        "showAppleIncoming(${JSONObject.quote(name)},${JSONObject.quote(number)},'Incoming call','');"
-                    } else {
-                        "openCall(${JSONObject.quote(name)},${JSONObject.quote(number)},'CONNECTED','',true);"
+                    val js = when (call.state) {
+                        Call.STATE_RINGING ->
+                            "showAppleIncoming(${JSONObject.quote(name)},${JSONObject.quote(number)},'Incoming call','');"
+                        Call.STATE_DIALING, Call.STATE_CONNECTING ->
+                            "openCall(${JSONObject.quote(name)},${JSONObject.quote(number)},'DIALING','',true);"
+                        Call.STATE_HOLDING ->
+                            "openCall(${JSONObject.quote(name)},${JSONObject.quote(number)},'ON HOLD','',true);"
+                        else ->
+                            "openCall(${JSONObject.quote(name)},${JSONObject.quote(number)},'CONNECTED','',true);"
                     }
                     view.evaluateJavascript(js, null)
                 }
