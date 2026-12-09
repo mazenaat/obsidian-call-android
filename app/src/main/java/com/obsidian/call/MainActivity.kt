@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private data class Contact(val name: String, val number: String, val initial: String, val favorite: Boolean = false)
-private data class Recent(val name: String, val detail: String, val time: String, val missed: Boolean = false)
+private data class Recent(val name: String, val detail: String, val time: String, val missed: Boolean = false, val number: String = "")
 
 private fun loadContacts(context: Context): List<Contact> {
     val result = mutableListOf<Contact>()
@@ -120,7 +120,7 @@ private fun loadRecents(context: Context): List<Recent> {
                 else -> "مكالمة"
             }
             val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(cursor.getLong(dateIndex)))
-            result.add(Recent(name, detail, time, missed))
+            result.add(Recent(name, detail, time, missed, number))
         }
     }
     return result
@@ -195,7 +195,7 @@ private fun ObsidianApp(initialNumber: String = "") {
                             val intent = Intent(ContactsContract.Intents.Insert.ACTION).setType(ContactsContract.RawContacts.CONTENT_TYPE)
                             context.startActivity(intent)
                         }
-                        "activity" -> ActivityPage(query, { query = it }, recents)
+                        "activity" -> ActivityPage(query, { query = it }, recents, ::startCall)
                         "privacy" -> PrivacyPage(isDefaultDialer) {
                             val settingsIntent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
                             context.startActivity(settingsIntent)
@@ -306,7 +306,7 @@ private fun HomePage(
             }
             SectionHeader("آخر المكالمات", "السجل الكامل", onActivity)
         }
-        items(recents.take(2)) { RecentRow(it) }
+        items(recents.take(2)) { RecentRow(it, onQuickCall) }
     }
 }
 
@@ -333,14 +333,14 @@ private fun ContactsPage(query: String, onQuery: (String) -> Unit, contacts: Lis
 }
 
 @Composable
-private fun ActivityPage(query: String, onQuery: (String) -> Unit, recents: List<Recent>) {
+private fun ActivityPage(query: String, onQuery: (String) -> Unit, recents: List<Recent>, onCall: (String) -> Unit) {
     val filteredRecents = recents.filter { query.isBlank() || it.name.contains(query, true) || it.detail.contains(query, true) }
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
         Brand("ACTIVITY")
         Text("النشاط", Modifier.padding(top = 12.dp, bottom = 16.dp), color = TextMain, fontSize = 27.sp)
         SearchField(query, onQuery, "ابحث في سجل المكالمات")
         SectionHeader("المكالمات الأخيرة", "الكل") {}
-        LazyColumn { items(filteredRecents) { RecentRow(it) } }
+        LazyColumn { items(filteredRecents) { RecentRow(it, onCall) } }
         if (recents.isEmpty()) Text("لا يوجد سجل متاح أو لم يتم منح الإذن.", Modifier.padding(18.dp), color = Muted, fontSize = 12.sp)
         else if (filteredRecents.isEmpty()) Text("لا توجد نتائج مطابقة.", Modifier.padding(18.dp), color = Muted, fontSize = 12.sp)
     }
@@ -468,7 +468,7 @@ private fun ContactRow(contact: Contact, onCall: (String) -> Unit) {
 }
 
 @Composable
-private fun RecentRow(item: Recent) {
+private fun RecentRow(item: Recent, onCall: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         ContactAvatar(item.name.first().toString(), item.name, item.name.startsWith("محمد"))
         Column(Modifier.weight(1f)) {
@@ -476,6 +476,7 @@ private fun RecentRow(item: Recent) {
             Text(item.detail, color = if (item.missed) Red else Muted, fontSize = 10.sp)
         }
         Text(item.time, color = Muted, fontSize = 10.sp)
+        Text("☎", Modifier.clickable { if (item.number.isNotBlank()) onCall(item.number) }.padding(start = 12.dp, end = 4.dp), color = GoldLight, fontSize = 16.sp)
     }
 }
 
