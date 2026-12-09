@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090a0d">
+<title>OBSIDIAN CALL — iOS Direction Preview</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+:root{
+ --bg:#090a0d;--panel:rgba(255,255,255,.075);--panel2:rgba(255,255,255,.045);
+ --line:rgba(255,255,255,.11);--text:#f4f2ee;--muted:#92949d;
+ --gold:#c6a86b;--gold2:#e3d0a5;--green:#72c9a0;--red:#e87979;
+ --shadow:0 28px 90px rgba(0,0,0,.48);--blur:blur(26px) saturate(155%);
+}
+*{box-sizing:border-box} html,body{margin:0;min-height:100%;background:#050608;color:var(--text);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif}
+body{display:grid;place-items:center;padding:24px 12px;overflow-x:hidden}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.ambient{position:fixed;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 15% 12%,rgba(102,116,145,.17),transparent 35%),radial-gradient(ellipse at 88% 82%,rgba(174,137,75,.12),transparent 33%),#07080b}
+.ambient:after{content:"";position:absolute;inset:0;opacity:.13;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E")}
+.device{position:relative;width:min(100%,410px);height:min(860px,calc(100dvh - 28px));min-height:690px;border:1px solid rgba(255,255,255,.16);border-radius:42px;background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 35%),#0b0c10;box-shadow:0 35px 120px rgba(0,0,0,.7),inset 0 1px rgba(255,255,255,.15);overflow:hidden;isolation:isolate}
+.device:before{content:"";position:absolute;z-index:4;top:10px;left:50%;transform:translateX(-50%);width:92px;height:26px;border-radius:30px;background:#030405;border:1px solid rgba(255,255,255,.06)}
+.status{height:48px;padding:15px 25px 0;display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#d7d7da;position:relative;z-index:5;direction:ltr}
+.status .signals{display:flex;gap:6px;align-items:center}
+.screen{height:calc(100% - 48px);position:relative;padding:15px 22px 104px;overflow:auto;scrollbar-width:none;opacity:1;transition:opacity .22s ease,transform .35s cubic-bezier(.2,.8,.2,1)}
+.screen::-webkit-scrollbar{display:none}
+.topline{display:flex;align-items:center;justify-content:space-between;margin:5px 0 25px}
+.brand{display:flex;align-items:center;gap:10px}
+.mark{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;color:var(--gold2);font-size:16px;border:1px solid rgba(198,168,107,.35);background:linear-gradient(145deg,rgba(198,168,107,.18),rgba(255,255,255,.035));box-shadow:inset 0 1px rgba(255,255,255,.12)}
+.brand-name{font-size:12px;letter-spacing:2.2px;font-weight:600;direction:ltr}
+.brand-sub{font-size:9px;color:var(--muted);letter-spacing:1.3px;margin-top:2px;direction:ltr}
+.round-btn{width:39px;height:39px;border-radius:50%;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);backdrop-filter:var(--blur);color:#d7d6d1;font-size:16px;transition:.25s}
+.round-btn:active,.key:active,.nav-btn:active{transform:scale(.92)}
+.eyebrow{font-size:11px;color:var(--muted);letter-spacing:.5px}
+.greeting{font-size:27px;font-weight:500;line-height:1.4;margin:5px 0 18px}
+.search{height:48px;border:1px solid var(--line);border-radius:17px;background:rgba(255,255,255,.055);display:flex;align-items:center;gap:10px;padding:0 15px;color:var(--muted);font-size:12px;backdrop-filter:var(--blur);box-shadow:inset 0 1px rgba(255,255,255,.04)}
+.search .magnify{font-size:19px;color:#c4c4c8}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin:26px 2px 13px}
+.section-head strong{font-size:14px;font-weight:600}
+.section-head button{background:none;color:var(--gold2);font-size:11px}
+.favorite-row{display:flex;gap:13px;overflow:auto;padding:2px 1px 8px;scrollbar-width:none}
+.person{min-width:65px;text-align:center}
+.avatar{width:54px;height:54px;border-radius:50%;margin:0 auto 8px;display:grid;place-items:center;font-size:17px;color:#e9e4da;background:linear-gradient(145deg,#41434b,#202127);border:1px solid rgba(255,255,255,.17);box-shadow:0 8px 24px rgba(0,0,0,.25);position:relative}
+.avatar.gold{background:linear-gradient(145deg,#806b4a,#29251f);border-color:rgba(198,168,107,.4)}
+.avatar.online:after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:var(--green);bottom:1px;right:1px;border:2px solid #111217}
+.person span{font-size:10px;color:#c8c8cd}
+.dial-card{margin-top:20px;padding:19px 18px 15px;border-radius:27px;background:linear-gradient(145deg,rgba(255,255,255,.095),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.12);backdrop-filter:var(--blur);box-shadow:0 18px 50px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.1)}
+.dial-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.dial-head span{font-size:12px;color:#c6c6ca}
+.dial-head small{font-size:10px;color:var(--muted)}
+.number{height:34px;text-align:center;font-size:24px;letter-spacing:3px;color:#f4f1eb;direction:ltr;margin-bottom:10px}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px 18px;max-width:285px;margin:auto}
+.key{height:58px;border-radius:19px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.065);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .16s,background .2s}
+.key b{font-size:22px;font-weight:400;line-height:1.15}
+.key small{font-size:8px;color:#898b94;letter-spacing:1.7px;direction:ltr;margin-top:2px}
+.call-row{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:17px}
+.call-btn{width:59px;height:59px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#d6c08e,#a98a51);color:#16140f;font-size:23px;box-shadow:0 9px 28px rgba(184,151,91,.24),inset 0 1px rgba(255,255,255,.5);transition:.2s}
+.call-btn:active{transform:scale(.92)}
+.small-action{font-size:17px;color:#aeb0b7;background:none;padding:10px}
+.recent{display:flex;flex-direction:column;gap:2px}
+.recent-item{display:flex;align-items:center;padding:11px 2px;border-bottom:1px solid rgba(255,255,255,.055);gap:12px}
+.recent-item .avatar{width:40px;height:40px;margin:0;font-size:13px;flex:none}
+.recent-info{flex:1;min-width:0}
+.recent-info b{font-size:12px;font-weight:500;display:block}
+.recent-info small{font-size:10px;color:var(--muted)}
+.recent-time{font-size:10px;color:#92949d;direction:ltr}
+.bottom-nav{position:absolute;z-index:6;bottom:0;left:0;right:0;height:91px;padding:11px 17px 24px;display:flex;justify-content:space-around;align-items:center;background:linear-gradient(180deg,rgba(13,14,18,.35),rgba(13,14,18,.94) 32%);backdrop-filter:blur(24px);border-top:1px solid rgba(255,255,255,.07)}
+.nav-btn{background:none;color:#777a84;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:55px;transition:.2s}
+.nav-btn .ico{font-size:19px;line-height:1}
+.nav-btn small{font-size:9px}
+.nav-btn.active{color:var(--gold2)}
+.nav-btn.active .ico{filter:drop-shadow(0 0 9px rgba(198,168,107,.4))}
+.toast{position:absolute;z-index:9;bottom:104px;left:50%;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:rgba(39,40,45,.92);border:1px solid var(--line);border-radius:30px;padding:9px 15px;font-size:11px;white-space:nowrap;backdrop-filter:blur(18px);transition:.25s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+/* contacts */
+.page-title{font-size:27px;font-weight:500;margin:5px 0 19px}
+.contact-list{margin-top:17px}
+.letter{font-size:10px;color:var(--gold2);padding:13px 4px 5px}
+.contact-row{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.055)}
+.contact-row .avatar{width:42px;height:42px;margin:0;font-size:13px}
+.contact-row b{font-size:12px;font-weight:500}
+.contact-row small{display:block;font-size:10px;color:var(--muted);margin-top:3px;direction:ltr;text-align:right}
+.contact-row .call-mini{margin-right:auto;color:var(--gold2);font-size:16px;background:none;padding:8px}
+/* call screen */
+.call-screen{position:absolute;inset:48px 0 0;z-index:8;padding:40px 28px 32px;display:flex;flex-direction:column;align-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(167,137,84,.17),transparent 45%),linear-gradient(180deg,#111217,#090a0e 80%);opacity:0;pointer-events:none;transform:translateY(18px);transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1)}
+.call-screen.visible{opacity:1;pointer-events:auto;transform:translateY(0)}
+.call-back{align-self:flex-start;background:var(--panel);border:1px solid var(--line);width:38px;height:38px;border-radius:50%;font-size:19px}
+.caller-avatar{width:112px;height:112px;border-radius:50%;margin-top:72px;display:grid;place-items:center;font-size:35px;background:linear-gradient(145deg,#85704d,#27231d);border:1px solid rgba(219,190,132,.45);box-shadow:0 0 0 10px rgba(198,168,107,.045),0 18px 50px rgba(0,0,0,.4)}
+.caller-name{font-size:25px;margin-top:22px;font-weight:500}
+.caller-number{font-size:12px;color:var(--muted);margin-top:6px;direction:ltr}
+.call-state{margin-top:19px;color:var(--gold2);font-size:12px;letter-spacing:.4px}
+.call-timer{font-size:13px;color:#b6b7bd;margin-top:8px;direction:ltr}
+.call-controls{display:grid;grid-template-columns:repeat(3,1fr);gap:27px 25px;margin-top:auto;margin-bottom:44px;width:100%;max-width:280px}
+.control{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;color:#c7c8ce}
+.control .bubble{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.11);font-size:20px;backdrop-filter:blur(18px)}
+.control small{font-size:10px;color:#a7a8af}
+.control.end .bubble{background:#bd5555;color:white;border:0;font-size:23px}
+@media(max-width:480px){body{padding:0;background:#090a0d}.device{width:100%;height:100dvh;min-height:620px;border:0;border-radius:0;box-shadow:none}.device:before{top:8px}.status{padding-top:13px}.screen{padding-left:22px;padding-right:22px}.caller-avatar{margin-top:60px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="ambient"></div>
+<main class="device" aria-label="OBSIDIAN CALL preview">
+ <div class="status"><span>9:41</span><div class="signals"><span>●●●</span><span>◖</span><span>▰</span></div></div>
+ <section class="screen" id="home">
+  <div class="topline">
+   <div class="brand"><div class="mark">◈</div><div><div class="brand-name">OBSIDIAN</div><div class="brand-sub">CALL</div></div></div>
+   <button class="round-btn" onclick="toast('مركز الإعدادات')">☼</button>
+  </div>
+  <div class="eyebrow">مساء الخير</div>
+  <div class="greeting">اتصالك،<br>بهدوء أكثر.</div>
+  <div class="search" onclick="toast('البحث عن اسم أو رقم')"><span class="magnify">⌕</span><span>ابحث عن جهة اتصال أو رقم</span><span style="margin-right:auto;font-size:10px">⌘ K</span></div>
+  <div class="section-head"><strong>المفضّلة</strong><button onclick="showPage('contacts')">عرض الكل</button></div>
+  <div class="favorite-row">
+   <div class="person"><div class="avatar gold online">م</div><span>محمد</span></div>
+   <div class="person"><div class="avatar">ع</div><span>علي</span></div>
+   <div class="person"><div class="avatar">س</div><span>سارة</span></div>
+   <div class="person"><div class="avatar">خ</div><span>خالد</span></div>
+   <div class="person"><div class="avatar">+</div><span>إضافة</span></div>
+  </div>
+  <div class="dial-card">
+   <div class="dial-head"><span>لوحة الاتصال</span><small>SMART DIAL</small></div>
+   <div class="number" id="number"> </div>
+   <div class="keypad">
+    <button class="key" onclick="add('1')"><b>1</b><small> </small></button>
+    <button class="key" onclick="add('2')"><b>2</b><small>ABC</small></button>
+    <button class="key" onclick="add('3')"><b>3</b><small>DEF</small></button>
+    <button class="key" onclick="add('4')"><b>4</b><small>GHI</small></button>
+    <button class="key" onclick="add('5')"><b>5</b><small>JKL</small></button>
+    <button class="key" onclick="add('6')"><b>6</b><small>MNO</small></button>
+    <button class="key" onclick="add('7')"><b>7</b><small>PQRS</small></button>
+    <button class="key" onclick="add('8')"><b>8</b><small>TUV</small></button>
+    <button class="key" onclick="add('9')"><b>9</b><small>WXYZ</small></button>
+    <button class="key" onclick="add('*')"><b>*</b><small> </small></button>
+    <button class="key" onclick="add('0')"><b>0</b><small>+</small></button>
+    <button class="key" onclick="add('#')"><b>#</b><small> </small></button>
+   </div>
+   <div class="call-row"><button class="small-action" onclick="del()">⌫</button><button class="call-btn" onclick="startCall()">☎</button><button class="small-action" onclick="toast('إضافة الرقم إلى جهات الاتصال')">＋</button></div>
+  </div>
+  <div class="section-head"><strong>آخر المكالمات</strong><button onclick="showPage('activity')">السجل الكامل</button></div>
+  <div class="recent">
+   <div class="recent-item"><div class="avatar gold">م</div><div class="recent-info"><b>محمد العريقي</b><small>مكالمة صادرة · جوال</small></div><span class="recent-time">10:42</span></div>
+   <div class="recent-item"><div class="avatar">ن</div><div class="recent-info"><b>ناصر</b><small>مكالمة فائتة</small></div><span class="recent-time" style="color:var(--red)">09:18</span></div>
+  </div>
+ </section>
+ <section class="screen" id="contacts" style="display:none">
+  <div class="topline"><div class="brand"><div class="mark">◈</div><div><div class="brand-name">OBSIDIAN</div><div class="brand-sub">PEOPLE</div></div></div><button class="round-btn" onclick="toast('إضافة جهة اتصال')">＋</button></div>
+  <div class="page-title">جهات الاتصال</div>
+  <div class="search"><span class="magnify">⌕</span><span>ابحث في جهات الاتصال</span></div>
+  <div class="contact-list">
+   <div class="letter">المفضّلة</div>
+   <div class="contact-row"><div class="avatar gold">م</div><div><b>محمد العريقي</b><small>+967 777 123 456</small></div><button class="call-mini" onclick="startCall('محمد العريقي')">☎</button></div>
+   <div class="contact-row"><div class="avatar">ع</div><div><b>علي أحمد</b><small>+967 733 456 789</small></div><button class="call-mini" onclick="startCall('علي أحمد')">☎</button></div>
+   <div class="letter">أ</div>
+   <div class="contact-row"><div class="avatar">أ</div><div><b>أحمد</b><small>+967 711 222 333</small></div><button class="call-mini" onclick="startCall('أحمد')">☎</button></div>
+   <div class="letter">س</div>
+   <div class="contact-row"><div class="avatar">س</div><div><b>سارة</b><small>+967 770 555 111</small></div><button class="call-mini" onclick="startCall('سارة')">☎</button></div>
+   <div class="contact-row"><div class="avatar">س</div><div><b>سامي</b><small>+967 777 000 222</small></div><button class="call-mini" onclick="startCall('سامي')">☎</button></div>
+  </div>
+ </section>
+ <section class="screen" id="activity" style="display:none">
+  <div class="topline"><div class="brand"><div class="mark">◈</div><div><div class="brand-name">OBSIDIAN</div><div class="brand-sub">ACTIVITY</div></div></div><button class="round-btn" onclick="toast('تصفية السجل')">☷</button></div>
+  <div class="page-title">النشاط</div>
+  <div class="search"><span class="magnify">⌕</span><span>ابحث في سجل المكالمات</span></div>
+  <div class="section-head"><strong>اليوم</strong><button>كل المكالمات</button></div>
+  <div class="recent">
+   <div class="recent-item"><div class="avatar gold">م</div><div class="recent-info"><b>محمد العريقي</b><small>صادرة · 4 دقائق و 12 ثانية</small></div><span class="recent-time">10:42</span></div>
+   <div class="recent-item"><div class="avatar">ن</div><div class="recent-info"><b>ناصر</b><small style="color:var(--red)">مكالمة فائتة</small></div><span class="recent-time">09:18</span></div>
+   <div class="recent-item"><div class="avatar">ع</div><div class="recent-info"><b>علي أحمد</b><small>واردة · 1 دقيقة و 36 ثانية</small></div><span class="recent-time">08:05</span></div>
+   <div class="recent-item"><div class="avatar">خ</div><div class="recent-info"><b>خالد</b><small>صادرة · لم يتم الرد</small></div><span class="recent-time">أمس</span></div>
+  </div>
+ </section>
+ <nav class="bottom-nav">
+  <button class="nav-btn active" data-page="home" onclick="showPage('home')"><span class="ico">⌂</span><small>الرئيسية</small></button>
+  <button class="nav-btn" data-page="contacts" onclick="showPage('contacts')"><span class="ico">♙</span><small>الأشخاص</small></button>
+  <button class="nav-btn" data-page="activity" onclick="showPage('activity')"><span class="ico">◷</span><small>النشاط</small></button>
+  <button class="nav-btn" onclick="toast('مركز الخصوصية — قيد التصميم')"><span class="ico">♧</span><small>الخصوصية</small></button>
+ </nav>
+ <div class="call-screen" id="callScreen">
+  <button class="call-back" onclick="endCall()">⌄</button>
+  <div class="caller-avatar">م</div>
+  <div class="caller-name" id="callerName">محمد العريقي</div>
+  <div class="caller-number" id="callerNumber">+967 777 123 456</div>
+  <div class="call-state" id="callState">جارٍ الاتصال…</div>
+  <div class="call-timer" id="timer">00:00</div>
+  <div class="call-controls">
+   <button class="control" onclick="toggleControl(this)"><span class="bubble">◖</span><small>كتم الصوت</small></button>
+   <button class="control" onclick="toggleControl(this)"><span class="bubble">▤</span><small>لوحة المفاتيح</small></button>
+   <button class="control" onclick="toggleControl(this)"><span class="bubble">◉</span><small>مكبر الصوت</small></button>
+   <button class="control" onclick="toggleControl(this)"><span class="bubble">＋</span><small>إضافة مكالمة</small></button>
+   <button class="control" onclick="toggleControl(this)"><span class="bubble">Ⅱ</span><small>انتظار</small></button>
+   <button class="control" onclick="toggleControl(this)"><span class="bubble">♙</span><small>جهات الاتصال</small></button>
+  </div>
+  <button class="control end" onclick="endCall()"><span class="bubble">☎</span><small>إنهاء المكالمة</small></button>
+ </div>
+ <div class="toast" id="toast"></div>
+</main>
+<script>
+let digits='',tick=null,seconds=0;
+function add(v){digits+=v;document.getElementById('number').textContent=digits}
+function del(){digits=digits.slice(0,-1);document.getElementById('number').textContent=digits}
+function showPage(id){
+ document.querySelectorAll('.screen').forEach(s=>s.style.display='none');
+ document.getElementById(id).style.display='block';
+ document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
+ document.getElementById(id).scrollTop=0;
+}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove('show'),1900)}
+function startCall(name){
+ const n=name||digits||'رقم غير معروف';
+ document.getElementById('callerName').textContent=n;
+ document.getElementById('callerNumber').textContent=digits?digits:'+967 777 123 456';
+ document.getElementById('callState').textContent='جارٍ الاتصال…';
+ document.getElementById('timer').textContent='00:00';
+ document.getElementById('callScreen').classList.add('visible');
+ seconds=0;clearInterval(tick);
+ setTimeout(()=>{if(document.getElementById('callScreen').classList.contains('visible'))document.getElementById('callState').textContent='متصل'},2200);
+ tick=setInterval(()=>{seconds++;document.getElementById('timer').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')},1000);
+}
+function endCall(){document.getElementById('callScreen').classList.remove('visible');clearInterval(tick);toast('انتهت المكالمة')}
+function toggleControl(el){el.classList.toggle('active');const s=el.querySelector('small');s.style.color=el.classList.contains('active')?'var(--gold2)':'';toast(s.textContent+' — '+(el.classList.contains('active')?'مفعّل':'متوقف'))}
+</script>
+</body>
+</html>
