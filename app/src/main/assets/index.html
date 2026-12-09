@@ -1112,6 +1112,11 @@ button:active,
 </div>
 
 <script>
+window.__obsidianScriptStarted = true;
+window.__obsidianInitComplete = false;
+window.__obsidianLastError = '';
+window.addEventListener('error', function(e) { window.__obsidianLastError = (e.message || 'Script error') + ' @ ' + (e.lineno || '?'); });
+window.addEventListener('unhandledrejection', function(e) { window.__obsidianLastError = 'Promise: ' + String(e.reason); });
 let current = 0, value = '', recFilter = 'all', simLineIndex = 1;
 let activePlayId = null, playTimer = null, playPct = 0;
 
@@ -1790,6 +1795,7 @@ window.refreshNativeData = function(payload){
 if (window.ObsidianNative) {
   try { window.refreshNativeData(window.ObsidianNative.requestData()); } catch(error) { console.error(error); }
 }
+window.__obsidianInitComplete = true;
 
 </script>
 </body>
