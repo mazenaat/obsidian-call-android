@@ -177,7 +177,12 @@ class InCallActivity : ComponentActivity() {
                     androidx.core.view.WindowInsetsCompat.Type.displayCutout()
             )
             view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
-            androidx.core.view.WindowInsetsCompat.CONSUMED
+            androidx.core.view.WindowInsetsCompat.Builder(insets)
+                .setInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                        androidx.core.view.WindowInsetsCompat.Type.displayCutout(),
+                    androidx.core.graphics.Insets.NONE
+                ).build()
         }
         androidx.core.view.ViewCompat.requestApplyInsets(webView)
         webView.loadUrl("file:///android_asset/index.html")
