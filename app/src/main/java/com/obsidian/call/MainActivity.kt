@@ -88,7 +88,8 @@ class MainActivity : ComponentActivity() {
                         onRequestDataPermissions = {
                             runtimePermissions.launch(arrayOf(
                                 Manifest.permission.READ_CONTACTS,
-                                Manifest.permission.READ_CALL_LOG
+                                Manifest.permission.READ_CALL_LOG,
+                                Manifest.permission.WRITE_CONTACTS
                             ))
                         }
                     )
@@ -206,13 +207,20 @@ private fun ObsidianDialer(
                         ).format(Date(call.dateMillis)), call.number)
                     }
                 )
-                2 -> DataListContent(
-                    title = "Contacts",
+                2 -> ContactsContent(
+                    contacts = contacts,
                     needsPermission = !hasContactsPermission,
-                    emptyText = "No contacts with phone numbers",
                     onGrant = onRequestDataPermissions,
                     onSelect = { number = it; selectedTab = 0 },
-                    rows = contacts.map { Triple(it.name, it.number, it.number) }
+                    onFavorite = { contact ->
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS) ==
+                            PackageManager.PERMISSION_GRANTED
+                        ) {
+                            if (TelephonyData.setFavorite(context, contact.id, !contact.starred)) {
+                                contacts = TelephonyData.contacts(context)
+                            }
+                        } else onRequestDataPermissions()
+                    }
                 )
                 else -> {
                     Column(Modifier.fillMaxSize().padding(top = 36.dp)) {
@@ -327,6 +335,44 @@ private fun DataListContent(
     }
 }
 
+
+@Composable
+private fun ContactsContent(
+    contacts: List<PhoneContact>,
+    needsPermission: Boolean,
+    onGrant: () -> Unit,
+    onSelect: (String) -> Unit,
+    onFavorite: (PhoneContact) -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(top = 34.dp)) {
+        Text("Contacts", color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
+        Spacer(Modifier.height(18.dp))
+        if (needsPermission) {
+            PermissionPrompt("Allow access to display and manage your contacts.", onGrant)
+        } else if (contacts.isEmpty()) {
+            Text("No contacts with phone numbers", color = MutedText, modifier = Modifier.padding(top = 20.dp))
+        } else {
+            LazyColumn {
+                val favorites = contacts.filter { it.starred }
+                if (favorites.isNotEmpty()) {
+                    item { Text("FAVORITES", color = Gold, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(vertical = 8.dp)) }
+                    items(favorites, key = { "fav-${it.id}-${it.number}" }) { contact ->
+                        ContactRow(contact.name, contact.number, { onSelect(contact.number) }, contact.starred) {
+                            onFavorite(contact)
+                        }
+                    }
+                    item { Spacer(Modifier.height(14.dp)); Text("ALL CONTACTS", color = MutedText, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(vertical = 8.dp)) }
+                }
+                items(contacts, key = { "all-${it.id}-${it.number}" }) { contact ->
+                    ContactRow(contact.name, contact.number, { onSelect(contact.number) }, contact.starred) {
+                        onFavorite(contact)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun PermissionPrompt(message: String, onGrant: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -337,7 +383,7 @@ private fun PermissionPrompt(message: String, onGrant: () -> Unit) {
 }
 
 @Composable
-private fun ContactRow(name: String, detail: String, onClick: () -> Unit) {
+private fun ContactRow(name: String, detail: String, onClick: () -> Unit, favorite: Boolean = false, onFavorite: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(42.dp).clip(CircleShape).background(KeyFill), contentAlignment = Alignment.Center) {
@@ -349,6 +395,7 @@ private fun ContactRow(name: String, detail: String, onClick: () -> Unit) {
             Spacer(Modifier.height(3.dp))
             Text(detail, color = MutedText, fontSize = 12.sp)
         }
+        if (onFavorite != null) Text(if (favorite) "★" else "☆", color = Gold, fontSize = 22.sp, modifier = Modifier.clickable { onFavorite() }.padding(horizontal = 10.dp))
         Icon(Icons.Default.Call, "Call contact", tint = Gold, modifier = Modifier.size(18.dp))
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(KeyStroke))
