@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
@@ -14,8 +15,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Backspace
@@ -23,6 +27,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,28 +38,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import java.text.DateFormat
+import java.util.Date
 
 private val Obsidian = Color(0xFF151412)
 private val KeyFill = Color(0xFF242321)
 private val KeyStroke = Color(0xFF34322F)
 private val MainText = Color(0xFFE2E0DC)
 private val MutedText = Color(0xFFAAA7A1)
+private val Gold = Color(0xFFD4AF37)
 private val CallGreen = Color(0xFF55C477)
 
 class MainActivity : ComponentActivity() {
-    private val dialerRoleRequest = registerForActivityResult(StartActivityForResult()) { }
     private var pendingNumber: String = ""
+    private val permissionRevision = mutableIntStateOf(0)
+    private val dialerRoleRequest = registerForActivityResult(StartActivityForResult()) {
+        permissionRevision.intValue++
+    }
+    private val runtimePermissions = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissionRevision.intValue++ }
     private val callPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted && pendingNumber.isNotBlank()) placeCall(pendingNumber)
-    }
+    ) { granted -> if (granted && pendingNumber.isNotBlank()) placeCall(pendingNumber) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,13 +82,13 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize(), color = Obsidian) {
                     ObsidianDialer(
-                        onCall = { number ->
-                            pendingNumber = number
-                            if (ContextCompat.checkSelfPermission(
-                                    this, Manifest.permission.CALL_PHONE
-                                ) == PackageManager.PERMISSION_GRANTED
-                            ) placeCall(number)
-                            else callPermission.launch(Manifest.permission.CALL_PHONE)
+                        permissionRevision = permissionRevision.intValue,
+                        onCall = ::requestCall,
+                        onRequestDataPermissions = {
+                            runtimePermissions.launch(arrayOf(
+                                Manifest.permission.READ_CONTACTS,
+                                Manifest.permission.READ_CALL_LOG
+                            ))
                         }
                     )
                 }
@@ -84,141 +96,282 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestDefaultDialerRoleIfNeeded() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            val roleManager = getSystemService(RoleManager::class.java)
-            if (roleManager != null && !roleManager.isRoleHeld(RoleManager.ROLE_DIALER)) {
-                dialerRoleRequest.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.data?.schemeSpecificPart?.let { incoming ->
+            if (intent.action == Intent.ACTION_DIAL) {
+                // A DIAL intent opens the native keypad with the supplied number.
+                keypadNumber = incoming
             }
         }
+    }
+
+    private fun requestDefaultDialerRoleIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val manager = getSystemService(RoleManager::class.java)
+            if (manager != null && manager.isRoleAvailable(RoleManager.ROLE_DIALER) &&
+                !manager.isRoleHeld(RoleManager.ROLE_DIALER)
+            ) {
+                dialerRoleRequest.launch(manager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
+            }
+        }
+    }
+
+    private fun requestCall(number: String) {
+        if (number.isBlank()) return
+        pendingNumber = number
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) ==
+            PackageManager.PERMISSION_GRANTED
+        ) placeCall(number) else callPermission.launch(Manifest.permission.CALL_PHONE)
     }
 
     private fun placeCall(number: String) {
         if (number.isBlank()) return
-        val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(number)}"))
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE)
-            == PackageManager.PERMISSION_GRANTED
-        ) startActivity(intent)
+        val uri = Uri.fromParts("tel", number, null)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                val telecom = getSystemService(android.telecom.TelecomManager::class.java)
+                if (telecom != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    telecom.placeCall(uri, Bundle())
+                } else {
+                    startActivity(Intent(Intent.ACTION_CALL, uri))
+                }
+            } else startActivity(Intent(Intent.ACTION_CALL, uri))
+        } catch (_: SecurityException) {
+            callPermission.launch(Manifest.permission.CALL_PHONE)
+        }
+    }
+
+    companion object {
+        // Shared only to deliver an ACTION_DIAL number into the Compose screen.
+        var keypadNumber by mutableStateOf("")
+            private set
     }
 }
 
 @Composable
-private fun ObsidianDialer(onCall: (String) -> Unit) {
-    var number by rememberSaveable { mutableStateOf("") }
+private fun ObsidianDialer(
+    permissionRevision: Int,
+    onCall: (String) -> Unit,
+    onRequestDataPermissions: () -> Unit
+) {
+    val context = LocalContext.current
+    var number by rememberSaveable { mutableStateOf(MainActivity.keypadNumber) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    val keys = listOf(
-        listOf("1" to "", "2" to "ABC", "3" to "DEF"),
-        listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"),
-        listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"),
-        listOf("*" to "", "0" to "+", "#" to "")
-    )
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var contacts by remember { mutableStateOf(emptyList<PhoneContact>()) }
+    var recents by remember { mutableStateOf(emptyList<RecentCall>()) }
+    val hasContactsPermission = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.READ_CONTACTS
+    ) == PackageManager.PERMISSION_GRANTED
+    val hasCallLogPermission = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.READ_CALL_LOG
+    ) == PackageManager.PERMISSION_GRANTED
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Obsidian)) {
-        val compact = maxHeight < 760.dp
-        Column(Modifier.fillMaxSize().padding(horizontal = 28.dp)) {
-            // The generous empty upper area is intentional and mirrors the supplied reference.
-            Spacer(Modifier.weight(if (compact) 0.72f else 1.0f))
-            Box(
-                Modifier.fillMaxWidth().height(30.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(number, color = MainText, fontSize = 23.sp, letterSpacing = 2.sp)
+    LaunchedEffect(selectedTab, permissionRevision) {
+        if (hasContactsPermission) contacts = TelephonyData.contacts(context)
+        if (hasCallLogPermission) recents = TelephonyData.recentCalls(context)
+    }
+    LaunchedEffect(MainActivity.keypadNumber) {
+        if (MainActivity.keypadNumber.isNotBlank()) {
+            number = MainActivity.keypadNumber
+            MainActivity.keypadNumber = ""
+        }
+    }
+    BackHandler(enabled = selectedTab != 0) { selectedTab = 0 }
+
+    Column(Modifier.fillMaxSize().background(Obsidian).padding(horizontal = 24.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (selectedTab) {
+                0 -> DialpadContent(number, { number = it }, onCall)
+                1 -> DataListContent(
+                    title = "Recent calls",
+                    needsPermission = !hasCallLogPermission,
+                    emptyText = "No recent calls",
+                    onGrant = onRequestDataPermissions,
+                    onSelect = { number = it; selectedTab = 0 },
+                    rows = recents.map { call ->
+                        val label = call.name.ifBlank { call.number.ifBlank { "Unknown number" } }
+                        val kind = when (call.type) {
+                            android.provider.CallLog.Calls.INCOMING_TYPE -> "Incoming"
+                            android.provider.CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
+                            android.provider.CallLog.Calls.MISSED_TYPE -> "Missed"
+                            android.provider.CallLog.Calls.REJECTED_TYPE -> "Rejected"
+                            else -> "Call"
+                        }
+                        Triple(label, "$kind  •  " + DateFormat.getDateTimeInstance(
+                            DateFormat.SHORT, DateFormat.SHORT
+                        ).format(Date(call.dateMillis)), call.number)
+                    }
+                )
+                2 -> DataListContent(
+                    title = "Contacts",
+                    needsPermission = !hasContactsPermission,
+                    emptyText = "No contacts with phone numbers",
+                    onGrant = onRequestDataPermissions,
+                    onSelect = { number = it; selectedTab = 0 },
+                    rows = contacts.map { Triple(it.name, it.number, it.number) }
+                )
+                else -> {
+                    Column(Modifier.fillMaxSize().padding(top = 36.dp)) {
+                        Text("Search", color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
+                        Spacer(Modifier.height(16.dp))
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(color = MainText, fontSize = 18.sp),
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                .background(KeyFill).padding(18.dp),
+                            decorationBox = { inner ->
+                                if (searchQuery.isEmpty()) Text("Name or phone number", color = MutedText)
+                                inner()
+                            }
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        if (!hasContactsPermission) {
+                            PermissionPrompt("Contacts access is required to search your address book.", onRequestDataPermissions)
+                        } else {
+                            val matches = contacts.filter {
+                                it.name.contains(searchQuery, true) || it.number.contains(searchQuery, true)
+                            }
+                            LazyColumn {
+                                items(matches, key = { "${it.id}-${it.number}" }) { contact ->
+                                    ContactRow(contact.name, contact.number) { number = contact.number; selectedTab = 0 }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        BottomNavigation(selectedTab) { selectedTab = it }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun DialpadContent(number: String, onNumber: (String) -> Unit, onCall: (String) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < 700.dp
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.weight(0.55f))
+            Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(number, color = MainText, fontSize = 23.sp, letterSpacing = 2.sp)
+                }
                 if (number.isNotEmpty()) {
-                    Box(Modifier.align(Alignment.CenterEnd).size(34.dp).clickable {
-                        number = number.dropLast(1)
-                    }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(38.dp).clickable { onNumber(number.dropLast(1)) }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Backspace, null, tint = MutedText)
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
+            val keys = listOf(
+                listOf("1" to "", "2" to "ABC", "3" to "DEF"),
+                listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"),
+                listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"),
+                listOf("*" to "", "0" to "+", "#" to "")
+            )
             keys.forEach { row ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     row.forEach { (digit, letters) ->
-                        DialKey(
-                            digit = digit,
-                            letters = letters,
-                            diameter = if (compact) 104.dp else 112.dp,
-                            onClick = { number += digit }
-                        )
+                        DialKey(digit, letters, if (compact) 76.dp else 88.dp) { onNumber(number + digit) }
                     }
                 }
-                Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
+                Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
             }
-            Spacer(Modifier.height(4.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.size(if (compact) 96.dp else 112.dp)
-                        .clip(CircleShape)
-                        .background(CallGreen)
-                        .clickable { onCall(number) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Call", color = Color(0xFF07140B), fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                Box(Modifier.size(if (compact) 70.dp else 82.dp).clip(CircleShape)
+                    .background(CallGreen).clickable { onCall(number) }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Call, "Call", tint = Color(0xFF07140B), modifier = Modifier.size(28.dp))
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            Row(
-                Modifier.fillMaxWidth().height(88.dp)
-                    .clip(RoundedCornerShape(48.dp))
-                    .background(Color(0xFF191816))
-                    .border(1.dp, Color(0xFF34322F), RoundedCornerShape(48.dp))
-                    .padding(5.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val tabs = listOf(
-                    Icons.Default.Dialpad to "Dialpad",
-                    Icons.Default.AccessTime to "Recents",
-                    Icons.Default.Contacts to "Contacts",
-                    Icons.Default.Search to "Search"
-                )
-                tabs.forEachIndexed { index, pair ->
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight()
-                            .clip(RoundedCornerShape(38.dp))
-                            .background(if (selectedTab == index) Color(0xFF35332F) else Color.Transparent)
-                            .border(
-                                if (selectedTab == index) 1.dp else 0.dp,
-                                if (selectedTab == index) Color(0xFF77736B) else Color.Transparent,
-                                RoundedCornerShape(38.dp)
-                            )
-                            .clickable { selectedTab = index },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(pair.first, contentDescription = pair.second, tint = MainText, modifier = Modifier.size(21.dp))
-                        Spacer(Modifier.height(5.dp))
-                        Text(pair.second, color = MainText, fontSize = 11.sp)
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.weight(0.7f))
         }
     }
 }
 
 @Composable
-private fun DialKey(
-    digit: String,
-    letters: String,
-    diameter: androidx.compose.ui.unit.Dp,
-    onClick: () -> Unit
-) {
-    Box(
-        Modifier.size(diameter).clip(CircleShape)
-            .background(KeyFill)
-            .border(1.dp, KeyStroke, CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
+private fun DialKey(digit: String, letters: String, diameter: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    Box(Modifier.size(diameter).clip(CircleShape).background(KeyFill)
+        .border(1.dp, KeyStroke, CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(digit, color = MainText, fontSize = 30.sp, fontWeight = FontWeight.Light)
-            if (letters.isNotEmpty()) {
-                Text(letters, color = MutedText, fontSize = 9.sp, letterSpacing = 1.4.sp)
+            Text(digit, color = MainText, fontSize = 27.sp, fontWeight = FontWeight.Light)
+            if (letters.isNotEmpty()) Text(letters, color = MutedText, fontSize = 8.sp, letterSpacing = 1.2.sp)
+        }
+    }
+}
+
+@Composable
+private fun DataListContent(
+    title: String,
+    needsPermission: Boolean,
+    emptyText: String,
+    onGrant: () -> Unit,
+    onSelect: (String) -> Unit,
+    rows: List<Triple<String, String, String>>
+) {
+    Column(Modifier.fillMaxSize().padding(top = 34.dp)) {
+        Text(title, color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
+        Spacer(Modifier.height(18.dp))
+        if (needsPermission) PermissionPrompt("Allow access to display your phone data.", onGrant)
+        else if (rows.isEmpty()) Text(emptyText, color = MutedText, modifier = Modifier.padding(top = 20.dp))
+        else LazyColumn {
+            items(rows) { row ->
+                ContactRow(row.first, row.second) { if (row.third.isNotBlank()) onSelect(row.third) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionPrompt(message: String, onGrant: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(message, color = MutedText)
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onGrant) { Text("Grant permission") }
+    }
+}
+
+@Composable
+private fun ContactRow(name: String, detail: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).clip(CircleShape).background(KeyFill), contentAlignment = Alignment.Center) {
+            Text(name.take(1).uppercase(), color = Gold, fontSize = 16.sp)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, color = MainText, fontSize = 15.sp)
+            Spacer(Modifier.height(3.dp))
+            Text(detail, color = MutedText, fontSize = 12.sp)
+        }
+        Icon(Icons.Default.Call, "Call contact", tint = Gold, modifier = Modifier.size(18.dp))
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(KeyStroke))
+}
+
+@Composable
+private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(42.dp))
+        .background(Color(0xFF191816)).border(1.dp, KeyStroke, RoundedCornerShape(42.dp)).padding(5.dp),
+        horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+        val tabs = listOf(
+            Icons.Default.Dialpad to "Dialpad",
+            Icons.Default.AccessTime to "Recents",
+            Icons.Default.Contacts to "Contacts",
+            Icons.Default.Search to "Search"
+        )
+        tabs.forEachIndexed { index, tab ->
+            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(36.dp))
+                .background(if (selected == index) Color(0xFF35332F) else Color.Transparent)
+                .clickable { onSelect(index) }, horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+                Icon(tab.first, tab.second, tint = MainText, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.height(4.dp))
+                Text(tab.second, color = MainText, fontSize = 10.sp)
             }
         }
     }
