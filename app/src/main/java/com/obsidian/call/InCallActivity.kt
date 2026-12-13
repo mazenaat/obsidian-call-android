@@ -2,6 +2,7 @@ package com.obsidian.call
 
 import android.os.Bundle
 import android.telecom.Call
+import android.telecom.CallAudioState
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -26,6 +27,8 @@ class InCallActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize().background(Color(0xFF151412)), color = Color(0xFF151412)) {
                     val call = ActiveCall.current
                     var state by remember { mutableIntStateOf(call?.state ?: Call.STATE_DISCONNECTED) }
+                    var muted by remember { mutableStateOf(false) }
+                    var speaker by remember { mutableStateOf(false) }
                     DisposableEffect(call) {
                         val callback = object : Call.Callback() {
                             override fun onStateChanged(call: Call, newState: Int) { state = newState }
@@ -62,6 +65,16 @@ class InCallActivity : ComponentActivity() {
                                     Text("Decline")
                                 }
                             } else if (state == Call.STATE_ACTIVE || state == Call.STATE_HOLDING) {
+                                Button(onClick = {
+                                    muted = !muted
+                                    ActiveCall.service?.setMuted(muted)
+                                }) { Text(if (muted) "Unmute" else "Mute") }
+                                Button(onClick = {
+                                    speaker = !speaker
+                                    ActiveCall.service?.setAudioRoute(
+                                        if (speaker) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE
+                                    )
+                                }) { Text(if (speaker) "Earpiece" else "Speaker") }
                                 Button(onClick = {
                                     val c = ActiveCall.current
                                     if (c?.state == Call.STATE_ACTIVE) c.hold() else c?.unhold()
