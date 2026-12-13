@@ -11,6 +11,13 @@ class ObsidianInCallService : InCallService() {
     private val callCallbacks = ConcurrentHashMap<Call, Call.Callback>()
     override fun onCreate() { super.onCreate(); ActiveCall.service = this }
     override fun onDestroy() { ActiveCall.service = null; super.onDestroy() }
+    override fun onBringToForeground(showDialpad: Boolean) {
+        val intent = Intent(this, InCallActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra("show_dialpad", showDialpad)
+        startActivity(intent)
+    }
+
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
         ActiveCall.add(call)
