@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +59,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import java.text.DateFormat
 import java.util.Date
+import kotlin.math.roundToInt
 
 private val Obsidian = Color(0xFF090A0E)
 private val KeyFill = Color(0xFF202127)
@@ -603,40 +606,72 @@ private fun ContactRow(name: String, detail: String, onClick: () -> Unit, favori
 
 @Composable
 private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
-    val shape = RoundedCornerShape(50.dp)
-    Row(
-        Modifier.fillMaxWidth().height(74.dp).clip(shape)
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(74.dp)
+            .clip(RoundedCornerShape(50.dp))
             .background(Color(0x9422232A))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
-            .padding(7.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50.dp))
+            .padding(7.dp)
     ) {
+        val slotWidth = maxWidth / 4
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val slotPx = with(density) { slotWidth.toPx() }
+        var dragPosition by remember { mutableFloatStateOf(selected.toFloat()) }
+        var isDragging by remember { mutableStateOf(false) }
+        val lensPosition by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (isDragging) dragPosition else selected.toFloat(),
+            animationSpec = androidx.compose.animation.core.tween(340),
+            label = "glass-lens-position"
+        )
+        Box(
+            Modifier.offset(x = slotWidth * lensPosition)
+                .width(slotWidth).fillMaxHeight()
+                .clip(RoundedCornerShape(40.dp))
+                .background(Color.White.copy(alpha = 0.14f))
+                .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(40.dp))
+        )
         val tabs = listOf(
             Icons.Default.Dialpad to "Dialpad",
             Icons.Default.AccessTime to "Recents",
             Icons.Default.Contacts to "Contacts",
             Icons.Default.Search to "Search"
         )
-        tabs.forEachIndexed { index, tab ->
-            Column(
-                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(40.dp))
-                    .background(
-                        if (selected == index) Color.White.copy(alpha = 0.14f)
-                        else Color.Transparent
-                    )
-                    .clickable { onSelect(index) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Icon(tab.first, contentDescription = tab.second,
-                    tint = if (selected == index) MainText else MutedText,
-                    modifier = Modifier.size(20.dp))
-                Spacer(Modifier.height(4.dp))
-                Text(tab.second,
-                    color = if (selected == index) MainText else MutedText,
-                    fontSize = 10.sp)
+        Row(Modifier.fillMaxSize()) {
+            tabs.forEachIndexed { index, tab ->
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(40.dp))
+                        .clickable { onSelect(index) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(tab.first, contentDescription = tab.second,
+                        tint = if (selected == index) MainText else MutedText,
+                        modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.height(4.dp))
+                    Text(tab.second,
+                        color = if (selected == index) MainText else MutedText,
+                        fontSize = 10.sp)
+                }
             }
         }
+        Box(
+            Modifier.matchParentSize().pointerInput(maxWidth) {
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        isDragging = true
+                        dragPosition = ((offset.x / slotPx) - 0.5f).coerceIn(0f, 3f)
+                    },
+                    onDragEnd = {
+                        onSelect(dragPosition.roundToInt().coerceIn(0, 3))
+                        isDragging = false
+                    },
+                    onDragCancel = { isDragging = false }
+                ) { change, amount ->
+                    change.consume()
+                    dragPosition = (dragPosition + amount.x / slotPx).coerceIn(0f, 3f)
+                    onSelect(dragPosition.roundToInt().coerceIn(0, 3))
+                }
+            }
+        )
     }
 }
