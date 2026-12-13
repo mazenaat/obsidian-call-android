@@ -5,6 +5,7 @@ import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.telecom.PhoneAccountHandle
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -27,7 +28,9 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -89,7 +92,8 @@ class MainActivity : ComponentActivity() {
                             runtimePermissions.launch(arrayOf(
                                 Manifest.permission.READ_CONTACTS,
                                 Manifest.permission.READ_CALL_LOG,
-                                Manifest.permission.WRITE_CONTACTS
+                                Manifest.permission.WRITE_CONTACTS,
+                                Manifest.permission.READ_PHONE_STATE
                             ))
                         }
                     )
@@ -120,22 +124,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestCall(number: String) {
+    private fun requestCall(number: String, account: PhoneAccountHandle? = null) {
         if (number.isBlank()) return
         pendingNumber = number
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) ==
             PackageManager.PERMISSION_GRANTED
-        ) placeCall(number) else callPermission.launch(Manifest.permission.CALL_PHONE)
+        ) placeCall(number, account) else callPermission.launch(Manifest.permission.CALL_PHONE)
     }
 
-    private fun placeCall(number: String) {
+    private fun placeCall(number: String, account: PhoneAccountHandle? = null) {
         if (number.isBlank()) return
         val uri = Uri.fromParts("tel", number, null)
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
                 val telecom = getSystemService(android.telecom.TelecomManager::class.java)
                 if (telecom != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                    telecom.placeCall(uri, Bundle())
+                    val extras = Bundle().apply { if (account != null) putParcelable(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account) }
+                    telecom.placeCall(uri, extras)
                 } else {
                     startActivity(Intent(Intent.ACTION_CALL, uri))
                 }
@@ -155,7 +160,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ObsidianDialer(
     permissionRevision: Int,
-    onCall: (String) -> Unit,
+    onCall: (String, PhoneAccountHandle?) -> Unit,
     onRequestDataPermissions: () -> Unit
 ) {
     val context = LocalContext.current
@@ -164,16 +169,23 @@ private fun ObsidianDialer(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var contacts by remember { mutableStateOf(emptyList<PhoneContact>()) }
     var recents by remember { mutableStateOf(emptyList<RecentCall>()) }
+    var simAccounts by remember { mutableStateOf(emptyList<SimOption>()) }
+    var showSimChooser by remember { mutableStateOf(false) }
+    var pendingSimNumber by remember { mutableStateOf("") }
     val hasContactsPermission = ContextCompat.checkSelfPermission(
         context, Manifest.permission.READ_CONTACTS
     ) == PackageManager.PERMISSION_GRANTED
     val hasCallLogPermission = ContextCompat.checkSelfPermission(
         context, Manifest.permission.READ_CALL_LOG
     ) == PackageManager.PERMISSION_GRANTED
+    val hasPhoneStatePermission = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.READ_PHONE_STATE
+    ) == PackageManager.PERMISSION_GRANTED
 
     LaunchedEffect(selectedTab, permissionRevision) {
         if (hasContactsPermission) contacts = TelephonyData.contacts(context)
         if (hasCallLogPermission) recents = TelephonyData.recentCalls(context)
+        if (hasPhoneStatePermission) simAccounts = TelephonyData.phoneAccounts(context)
     }
     LaunchedEffect(MainActivity.keypadNumber) {
         if (MainActivity.keypadNumber.isNotBlank()) {
@@ -186,7 +198,16 @@ private fun ObsidianDialer(
     Column(Modifier.fillMaxSize().background(Obsidian).padding(horizontal = 24.dp)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (selectedTab) {
-                0 -> DialpadContent(number, { number = it }, onCall)
+                0 -> DialpadContent(number, { number = it }) { dialNumber ->
+                    when {
+                        dialNumber.isBlank() -> Unit
+                        simAccounts.size > 1 -> {
+                            pendingSimNumber = dialNumber
+                            showSimChooser = true
+                        }
+                        else -> onCall(dialNumber, simAccounts.firstOrNull()?.handle)
+                    }
+                }
                 1 -> DataListContent(
                     title = "Recent calls",
                     needsPermission = !hasCallLogPermission,
@@ -257,6 +278,26 @@ private fun ObsidianDialer(
         }
         BottomNavigation(selectedTab) { selectedTab = it }
         Spacer(Modifier.height(8.dp))
+        if (showSimChooser) {
+            AlertDialog(
+                onDismissRequest = { showSimChooser = false },
+                title = { Text("Choose SIM", color = MainText) },
+                text = {
+                    Column {
+                        simAccounts.forEachIndexed { index, option ->
+                            TextButton(onClick = {
+                                showSimChooser = false
+                                onCall(pendingSimNumber, option.handle)
+                            }) {
+                                Text("${option.label.ifBlank { "SIM ${index + 1}" }}", color = MainText)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSimChooser = false }) { Text("Cancel") } },
+                containerColor = KeyFill
+            )
+        }
     }
 }
 
