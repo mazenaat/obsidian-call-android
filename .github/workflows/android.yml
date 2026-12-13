@@ -1,6 +1,8 @@
 name: Android debug APK
 
 on:
+  pull_request:
+    branches: [ "main" ]
   push:
     branches: [ "native-rebuild" ]
   workflow_dispatch:
