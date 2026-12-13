@@ -26,6 +26,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -401,14 +404,28 @@ fun themeInfoJson(context: Context): String {
     val fallback = TypedValue()
     val resolved = context.theme.resolveAttribute(android.R.attr.colorAccent, fallback, true)
     val fallbackColor = if (resolved) fallback.data else android.graphics.Color.rgb(103, 80, 164)
-    val accentColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    val dynamicScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        try {
+            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } catch (_: Exception) { null }
+    } else null
+    val wallpaperAccent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         try {
             WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
                 ?.primaryColor?.toArgb() ?: fallbackColor
-        } catch (_: Exception) {
-            fallbackColor
-        }
+        } catch (_: Exception) { fallbackColor }
     } else fallbackColor
-    val accent = String.format(Locale.US, "#%06X", 0xFFFFFF and accentColor)
-    return JSONObject().put("dark", isDark).put("accent", accent).toString()
+    fun hex(color: Int): String = String.format(Locale.US, "#%06X", 0xFFFFFF and color)
+    val result = JSONObject().put("dark", isDark)
+        .put("accent", hex(dynamicScheme?.primary?.toArgb() ?: wallpaperAccent))
+    if (dynamicScheme != null) {
+        result.put("background", hex(dynamicScheme.background.toArgb()))
+            .put("text", hex(dynamicScheme.onBackground.toArgb()))
+            .put("muted", hex(dynamicScheme.onSurfaceVariant.toArgb()))
+            .put("surface", hex(dynamicScheme.surface.toArgb()))
+            .put("surfaceVariant", hex(dynamicScheme.surfaceVariant.toArgb()))
+            .put("outline", hex(dynamicScheme.outline.toArgb()))
+            .put("onPrimary", hex(dynamicScheme.onPrimary.toArgb()))
+    }
+    return result.toString()
 }
