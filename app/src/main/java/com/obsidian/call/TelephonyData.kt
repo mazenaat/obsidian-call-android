@@ -27,7 +27,7 @@ object TelephonyData {
             ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
             ContactsContract.CommonDataKinds.Phone.NUMBER,
-            ContactsContract.CommonDataKinds.Phone.STARRED
+            ContactsContract.Contacts.STARRED
         )
         try {
             context.contentResolver.query(
