@@ -3,6 +3,10 @@ package com.obsidian.call
 import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
+import android.app.WallpaperManager
+import android.content.Context
+import android.content.res.Configuration
+import android.util.TypedValue
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -21,6 +25,7 @@ import android.widget.Toast
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -44,8 +49,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.rgb(9, 10, 14)
-        window.navigationBarColor = android.graphics.Color.rgb(9, 10, 14)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
@@ -56,6 +59,8 @@ class MainActivity : ComponentActivity() {
             isFocusable = true
             isFocusableInTouchMode = true
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            isLongClickable = false
+            setOnLongClickListener { true }
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
@@ -89,10 +94,22 @@ class MainActivity : ComponentActivity() {
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            windowInsets
+            WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(webView)
         webView.loadUrl("file:///android_asset/index.html")
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!::webView.isInitialized || isFinishing || isDestroyed) return
+                webView.evaluateJavascript("window.handleAndroidBack ? window.handleAndroidBack() : false") { result ->
+                    if (result != "true") {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                        isEnabled = true
+                    }
+                }
+            }
+        })
         requestDataPermissions()
     }
 
@@ -132,6 +149,13 @@ class MainActivity : ComponentActivity() {
         permissionQueue.clear()
         permissionQueueIndex = 0
         refreshPageData()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized) {
+            webView.post { webView.evaluateJavascript("window.syncSystemTheme && window.syncSystemTheme()", null) }
+        }
     }
 
     private fun refreshPageData() {
@@ -320,6 +344,7 @@ class MainActivity : ComponentActivity() {
 
     inner class AndroidBridge {
         @JavascriptInterface fun requestData(): String = JSONObject().put("contacts", JSONArray()).put("recents", JSONArray()).toString()
+        @JavascriptInterface fun getThemeInfo(): String = themeInfoJson(this@MainActivity)
         @JavascriptInterface fun placeCall(number: String) { runOnUiThread { beginCall(number) } }
         @JavascriptInterface fun requestDefaultDialer() { runOnUiThread { this@MainActivity.requestDefaultDialer() } }
         @JavascriptInterface fun openSms(number: String) {
@@ -364,4 +389,22 @@ class MainActivity : ComponentActivity() {
         private const val REQ_NOTIFICATIONS = 503
         private const val REQ_DIALER_ROLE = 504
     }
+}
+
+private fun themeInfoJson(context: Context): String {
+    val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    val isDark = nightMode == Configuration.UI_MODE_NIGHT_YES
+    val fallback = TypedValue()
+    val resolved = context.theme.resolveAttribute(android.R.attr.colorAccent, fallback, true)
+    val fallbackColor = if (resolved) fallback.data else android.graphics.Color.rgb(103, 80, 164)
+    val accentColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        try {
+            WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+                ?.primaryColor?.toArgb() ?: fallbackColor
+        } catch (_: Exception) {
+            fallbackColor
+        }
+    } else fallbackColor
+    val accent = String.format(Locale.US, "#%06X", 0xFFFFFF and accentColor)
+    return JSONObject().put("dark", isDark).put("accent", accent).toString()
 }
