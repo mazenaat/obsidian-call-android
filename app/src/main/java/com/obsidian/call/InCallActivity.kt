@@ -1,6 +1,7 @@
 package com.obsidian.call
 
 import android.os.Bundle
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.telecom.Call
@@ -95,8 +96,20 @@ class InCallActivity : ComponentActivity() {
                                 }) { Text(if (state == Call.STATE_HOLDING) "Resume" else "Hold") }
                                 Button(onClick = { ActiveCall.current?.disconnect() }) { Text("End call") }
                             }
+                            Spacer(Modifier.height(8.dp))
+                            Button(onClick = {
+                                startActivity(Intent(this@InCallActivity, MainActivity::class.java).apply {
+                                    action = Intent.ACTION_DIAL
+                                    addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                })
+                            }) { Text("Add call") }
+                            val conferenceable = ActiveCall.current?.conferenceableCalls.orEmpty()
+                            if (conferenceable.isNotEmpty()) {
+                                Button(onClick = { ActiveCall.current?.conference(conferenceable.first()) }) {
+                                    Text("Merge calls")
+                                }
+                            }
                             if (ActiveCall.calls.size > 1) {
-                                Spacer(Modifier.height(8.dp))
                                 Button(onClick = { ActiveCall.switchCall() }) { Text("Switch call") }
                             }
                             Spacer(Modifier.height(12.dp))
