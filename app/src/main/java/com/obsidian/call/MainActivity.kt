@@ -1,6 +1,7 @@
 package com.obsidian.call
 
 import android.Manifest
+import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -8,6 +9,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +48,7 @@ private val MutedText = Color(0xFFAAA7A1)
 private val CallGreen = Color(0xFF55C477)
 
 class MainActivity : ComponentActivity() {
+    private val dialerRoleRequest = registerForActivityResult(StartActivityForResult()) { }
     private var pendingNumber: String = ""
     private val callPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -62,6 +65,7 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
+        requestDefaultDialerRoleIfNeeded()
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize(), color = Obsidian) {
@@ -76,6 +80,15 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
+            }
+        }
+    }
+
+    private fun requestDefaultDialerRoleIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val roleManager = getSystemService(RoleManager::class.java)
+            if (roleManager != null && !roleManager.isRoleHeld(RoleManager.ROLE_DIALER)) {
+                dialerRoleRequest.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
             }
         }
     }
