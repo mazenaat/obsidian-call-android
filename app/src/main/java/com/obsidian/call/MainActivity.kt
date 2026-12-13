@@ -631,12 +631,31 @@ private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
             animationSpec = androidx.compose.animation.core.tween(340),
             label = "glass-lens-position"
         )
+        LaunchedEffect(selected) {
+            if (!isDragging) dragPosition = selected.toFloat()
+        }
         Box(
             Modifier.offset(x = slotWidth * lensPosition)
                 .width(slotWidth).fillMaxHeight()
                 .clip(RoundedCornerShape(40.dp))
                 .background(Color.White.copy(alpha = 0.14f))
                 .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(40.dp))
+                .pointerInput(maxWidth, selected) {
+                    detectDragGestures(
+                        onDragStart = {
+                            isDragging = true
+                            dragPosition = selected.toFloat()
+                        },
+                        onDragEnd = {
+                            onSelect(dragPosition.roundToInt().coerceIn(0, 3))
+                            isDragging = false
+                        },
+                        onDragCancel = { isDragging = false }
+                    ) { change, amount ->
+                        change.consume()
+                        dragPosition = (dragPosition + amount.x / slotPx).coerceIn(0f, 3f)
+                    }
+                }
         )
         val tabs = listOf(
             Icons.Default.Dialpad to "Dialpad",
@@ -662,24 +681,5 @@ private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
                 }
             }
         }
-        Box(
-            Modifier.matchParentSize().pointerInput(maxWidth) {
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        isDragging = true
-                        dragPosition = ((offset.x / slotPx) - 0.5f).coerceIn(0f, 3f)
-                    },
-                    onDragEnd = {
-                        onSelect(dragPosition.roundToInt().coerceIn(0, 3))
-                        isDragging = false
-                    },
-                    onDragCancel = { isDragging = false }
-                ) { change, amount ->
-                    change.consume()
-                    dragPosition = (dragPosition + amount.x / slotPx).coerceIn(0f, 3f)
-                    onSelect(dragPosition.roundToInt().coerceIn(0, 3))
-                }
-            }
-        )
     }
 }
