@@ -56,15 +56,17 @@ class InCallActivity : ComponentActivity() {
                             }, color = Color.LightGray
                         )
                         Spacer(Modifier.height(40.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                            if (state == Call.STATE_RINGING) {
+                        if (state == Call.STATE_RINGING) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                                 Button(onClick = { ActiveCall.current?.answer(android.telecom.VideoProfile.STATE_AUDIO_ONLY) }) {
                                     Text("Answer")
                                 }
                                 Button(onClick = { ActiveCall.current?.reject(false, null) }) {
                                     Text("Decline")
                                 }
-                            } else if (state == Call.STATE_ACTIVE || state == Call.STATE_HOLDING) {
+                            }
+                        } else if (state == Call.STATE_ACTIVE || state == Call.STATE_HOLDING) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Button(onClick = {
                                     muted = !muted
                                     ActiveCall.service?.setMuted(muted)
@@ -75,14 +77,17 @@ class InCallActivity : ComponentActivity() {
                                         if (speaker) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE
                                     )
                                 }) { Text(if (speaker) "Earpiece" else "Speaker") }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Button(onClick = {
-                                    val c = ActiveCall.current
-                                    if (c?.state == Call.STATE_ACTIVE) c.hold() else c?.unhold()
+                                    val active = ActiveCall.current
+                                    if (active?.state == Call.STATE_ACTIVE) active.hold() else active?.unhold()
                                 }) { Text(if (state == Call.STATE_HOLDING) "Resume" else "Hold") }
                                 Button(onClick = { ActiveCall.current?.disconnect() }) { Text("End call") }
-                            } else {
-                                Button(onClick = { finish() }) { Text("Close") }
                             }
+                        } else {
+                            Button(onClick = { finish() }) { Text("Close") }
                         }
                     }
                 }
