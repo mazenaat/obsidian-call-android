@@ -29,11 +29,11 @@ class InCallActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize().background(Color(0xFF151412)), color = Color(0xFF151412)) {
-                    val call = ActiveCall.current
-                    var state by remember { mutableIntStateOf(call?.state ?: Call.STATE_DISCONNECTED) }
-                    var muted by remember { mutableStateOf(false) }
-                    var speaker by remember { mutableStateOf(false) }
-                    var showKeypad by remember { mutableStateOf(false) }
+                    val call = remember(ActiveCall.revision.intValue) { ActiveCall.current }
+                    var state by remember(call) { mutableIntStateOf(call?.state ?: Call.STATE_DISCONNECTED) }
+                    var muted by remember(call) { mutableStateOf(false) }
+                    var speaker by remember(call) { mutableStateOf(false) }
+                    var showKeypad by remember(call) { mutableStateOf(false) }
                     DisposableEffect(call) {
                         val callback = object : Call.Callback() {
                             override fun onStateChanged(call: Call, newState: Int) { state = newState }
@@ -55,6 +55,10 @@ class InCallActivity : ComponentActivity() {
                             when (state) {
                                 Call.STATE_RINGING -> "Incoming call"
                                 Call.STATE_DIALING -> "Calling…"
+                                Call.STATE_CONNECTING -> "Connecting…"
+                                Call.STATE_NEW -> "Preparing call…"
+                                Call.STATE_SELECT_PHONE_ACCOUNT -> "Selecting SIM…"
+                                Call.STATE_DISCONNECTING -> "Ending call…"
                                 Call.STATE_ACTIVE -> "Connected"
                                 Call.STATE_HOLDING -> "On hold"
                                 else -> "Call ended"
@@ -90,6 +94,10 @@ class InCallActivity : ComponentActivity() {
                                     if (active?.state == Call.STATE_ACTIVE) active.hold() else active?.unhold()
                                 }) { Text(if (state == Call.STATE_HOLDING) "Resume" else "Hold") }
                                 Button(onClick = { ActiveCall.current?.disconnect() }) { Text("End call") }
+                            }
+                            if (ActiveCall.calls.size > 1) {
+                                Spacer(Modifier.height(8.dp))
+                                Button(onClick = { ActiveCall.switchCall() }) { Text("Switch call") }
                             }
                             Spacer(Modifier.height(12.dp))
                             Button(onClick = { showKeypad = !showKeypad }) {
