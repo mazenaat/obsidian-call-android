@@ -28,10 +28,12 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -89,6 +91,7 @@ class MainActivity : ComponentActivity() {
                     ObsidianDialer(
                         permissionRevision = permissionRevision.intValue,
                         onCall = ::requestCall,
+                        onRequestDialerRole = { requestDefaultDialerRoleIfNeeded() },
                         onRequestDataPermissions = {
                             runtimePermissions.launch(arrayOf(
                                 Manifest.permission.READ_CONTACTS,
@@ -162,7 +165,8 @@ class MainActivity : ComponentActivity() {
 private fun ObsidianDialer(
     permissionRevision: Int,
     onCall: (String, PhoneAccountHandle?) -> Unit,
-    onRequestDataPermissions: () -> Unit
+    onRequestDataPermissions: () -> Unit,
+    onRequestDialerRole: () -> Unit
 ) {
     val context = LocalContext.current
     var number by rememberSaveable { mutableStateOf(MainActivity.keypadNumber) }
@@ -244,6 +248,17 @@ private fun ObsidianDialer(
                         } else onRequestDataPermissions()
                     }
                 )
+                4 -> SettingsContent(
+                    isDefaultDialer = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                        val roleManager = context.getSystemService(RoleManager::class.java)
+                        roleManager?.isRoleHeld(RoleManager.ROLE_DIALER) == true
+                    } else false,
+                    contactsGranted = hasContactsPermission,
+                    callLogGranted = hasCallLogPermission,
+                    phoneStateGranted = hasPhoneStatePermission,
+                    onRequestRole = onRequestDialerRole,
+                    onRequestPermissions = onRequestDataPermissions
+                )
                 else -> {
                     Column(Modifier.fillMaxSize().padding(top = 36.dp)) {
                         Text("Search", color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
@@ -274,6 +289,14 @@ private fun ObsidianDialer(
                             }
                         }
                     }
+                }
+            }
+            if (selectedTab != 4) {
+                IconButton(
+                    onClick = { selectedTab = 4 },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp)
+                ) {
+                    Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MutedText)
                 }
             }
         }
@@ -377,6 +400,47 @@ private fun DataListContent(
     }
 }
 
+
+@Composable
+private fun SettingsContent(
+    isDefaultDialer: Boolean,
+    contactsGranted: Boolean,
+    callLogGranted: Boolean,
+    phoneStateGranted: Boolean,
+    onRequestRole: () -> Unit,
+    onRequestPermissions: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(top = 34.dp)) {
+        Text("Settings & privacy", color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
+        Spacer(Modifier.height(20.dp))
+        Text("Default phone app", color = MainText, fontSize = 16.sp)
+        Text(if (isDefaultDialer) "OBSIDIAN CALL is the default dialer" else "Not set as the default dialer",
+            color = if (isDefaultDialer) CallGreen else MutedText, fontSize = 13.sp)
+        if (!isDefaultDialer) {
+            Button(onClick = onRequestRole, modifier = Modifier.padding(top = 8.dp)) {
+                Text("Set as default dialer")
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        Text("Permissions", color = MainText, fontSize = 16.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("Contacts: ${if (contactsGranted) "Allowed" else "Not allowed"}", color = MutedText)
+        Text("Call history: ${if (callLogGranted) "Allowed" else "Not allowed"}", color = MutedText)
+        Text("SIM information: ${if (phoneStateGranted) "Allowed" else "Not allowed"}", color = MutedText)
+        Button(onClick = onRequestPermissions, modifier = Modifier.padding(top = 8.dp)) {
+            Text("Manage permissions")
+        }
+        Spacer(Modifier.height(22.dp))
+        Text("Privacy", color = MainText, fontSize = 16.sp)
+        Text(
+            "Contacts and call history are read from this device. Favorite changes are written to your local contacts. This build does not upload this data.",
+            color = MutedText, fontSize = 13.sp
+        )
+        Spacer(Modifier.height(16.dp))
+        Text("Call recording is not included. Android restricts call audio capture, and availability depends on the device, system version and region.",
+            color = MutedText, fontSize = 13.sp)
+    }
+}
 
 @Composable
 private fun ContactsContent(
