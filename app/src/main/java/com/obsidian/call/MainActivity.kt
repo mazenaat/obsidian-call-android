@@ -94,7 +94,11 @@ class MainActivity : ComponentActivity() {
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            WindowInsetsCompat.CONSUMED
+            androidx.core.view.WindowInsetsCompat.Builder(windowInsets)
+                .setInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+                    androidx.core.graphics.Insets.NONE
+                ).build()
         }
         ViewCompat.requestApplyInsets(webView)
         webView.loadUrl("file:///android_asset/index.html")
