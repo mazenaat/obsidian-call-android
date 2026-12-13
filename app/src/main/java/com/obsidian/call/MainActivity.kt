@@ -321,7 +321,7 @@ private fun ObsidianDialer(
                             }
                             LazyColumn {
                                 items(matches, key = { "${it.id}-${it.number}" }) { contact ->
-                                    ContactRow(contact.name, contact.number) { number = contact.number; selectedTab = 0 }
+                                    ContactRow(contact.name, contact.number, onClick = { number = contact.number; selectedTab = 0 })
                                 }
                             }
                         }
@@ -431,7 +431,7 @@ private fun DataListContent(
         else if (rows.isEmpty()) Text(emptyText, color = MutedText, modifier = Modifier.padding(top = 20.dp))
         else LazyColumn {
             items(rows) { row ->
-                ContactRow(row.first, row.second) { if (row.third.isNotBlank()) onSelect(row.third) }
+                ContactRow(row.first, row.second, onClick = { if (row.third.isNotBlank()) onSelect(row.third) })
             }
         }
     }
