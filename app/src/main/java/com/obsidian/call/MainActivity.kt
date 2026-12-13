@@ -211,6 +211,7 @@ private fun ObsidianDialer(
     val context = LocalContext.current
     var number by rememberSaveable { mutableStateOf(MainActivity.keypadNumber) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var previousTab by rememberSaveable { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var contacts by remember { mutableStateOf(emptyList<PhoneContact>()) }
     var recents by remember { mutableStateOf(emptyList<RecentCall>()) }
@@ -238,7 +239,9 @@ private fun ObsidianDialer(
             MainActivity.keypadNumber = ""
         }
     }
-    BackHandler(enabled = selectedTab != 0) { selectedTab = 0 }
+    BackHandler(enabled = selectedTab != 0) {
+        selectedTab = if (selectedTab == 4) previousTab else 0
+    }
 
     Column(Modifier.fillMaxSize().background(Obsidian).padding(horizontal = 24.dp)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -298,7 +301,8 @@ private fun ObsidianDialer(
                     callLogGranted = hasCallLogPermission,
                     phoneStateGranted = hasPhoneStatePermission,
                     onRequestRole = onRequestDialerRole,
-                    onRequestPermissions = onRequestDataPermissions
+                    onRequestPermissions = onRequestDataPermissions,
+                    onClose = { selectedTab = previousTab }
                 )
                 else -> {
                     Column(Modifier.fillMaxSize().padding(top = 36.dp)) {
@@ -334,7 +338,7 @@ private fun ObsidianDialer(
             }
             if (selectedTab != 4) {
                 IconButton(
-                    onClick = { selectedTab = 4 },
+                    onClick = { previousTab = selectedTab; selectedTab = 4 },
                     modifier = Modifier.align(Alignment.TopStart).padding(top = 4.dp)
                 ) {
                     Icon(Icons.Default.Menu, contentDescription = "Open settings", tint = MainText)
@@ -499,10 +503,14 @@ private fun SettingsContent(
     callLogGranted: Boolean,
     phoneStateGranted: Boolean,
     onRequestRole: () -> Unit,
-    onRequestPermissions: () -> Unit
+    onRequestPermissions: () -> Unit,
+    onClose: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(top = 34.dp)) {
-        Text("Settings & privacy", color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
+    Column(Modifier.fillMaxSize().padding(top = 24.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Settings & privacy", color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
+            TextButton(onClick = onClose) { Text("Close", color = MainText) }
+        }
         Spacer(Modifier.height(20.dp))
         Text("Default phone app", color = MainText, fontSize = 16.sp)
         Text(if (isDefaultDialer) "OBSIDIAN CALL is the default dialer" else "Not set as the default dialer",
