@@ -160,6 +160,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        val darkSystem = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !darkSystem
+            isAppearanceLightNavigationBars = !darkSystem
+        }
         if (::webView.isInitialized) {
             webView.post { webView.evaluateJavascript("window.syncSystemTheme && window.syncSystemTheme()", null) }
         }
