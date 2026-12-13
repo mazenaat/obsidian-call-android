@@ -67,7 +67,7 @@ object TelephonyData {
                 val idCol = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
                 val nameCol = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
                 val numberCol = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                val starCol = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.STARRED)
+                val starCol = cursor.getColumnIndex(ContactsContract.Contacts.STARRED)
                 while (cursor.moveToNext()) {
                     val number = cursor.getString(numberCol).orEmpty()
                     if (number.isNotBlank()) result += PhoneContact(
