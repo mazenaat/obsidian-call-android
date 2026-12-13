@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.telecom.PhoneAccountHandle
+import android.telecom.PhoneAccount
 import android.telecom.TelecomManager
 
 data class PhoneContact(
@@ -29,9 +30,10 @@ object TelephonyData {
     fun phoneAccounts(context: Context): List<SimOption> {
         return try {
             val telecom = context.getSystemService(TelecomManager::class.java) ?: return emptyList()
-            telecom.callCapablePhoneAccounts.map { handle ->
+            telecom.callCapablePhoneAccounts.mapNotNull { handle ->
                 val account = telecom.getPhoneAccount(handle)
-                SimOption(handle, account?.label?.toString()?.takeIf { it.isNotBlank() } ?: handle.id)
+                if (account == null || !account.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)) null
+                else SimOption(handle, account.label?.toString()?.takeIf { it.isNotBlank() } ?: handle.id)
             }
         } catch (_: SecurityException) { emptyList() }
     }
