@@ -14,7 +14,6 @@ class ObsidianInCallService : InCallService() {
     override fun onBringToForeground(showDialpad: Boolean) {
         val intent = Intent(this, InCallActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra("show_dialpad", showDialpad)
         startActivity(intent)
     }
 
