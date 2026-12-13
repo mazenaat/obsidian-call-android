@@ -3,6 +3,8 @@ package com.obsidian.call
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.Intent
+import android.content.ContentUris
+import android.provider.ContactsContract
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.telecom.PhoneAccountHandle
@@ -16,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts.StartActivityFo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -96,6 +99,7 @@ class MainActivity : ComponentActivity() {
                         permissionRevision = permissionRevision.intValue,
                         onCall = ::requestCall,
                         onRequestDialerRole = { requestDefaultDialerRoleIfNeeded() },
+                        onAddContact = { addContact() },
                         onRequestDataPermissions = {
                             runtimePermissions.launch(arrayOf(
                                 Manifest.permission.READ_CONTACTS,
@@ -110,6 +114,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        permissionRevision.intValue++
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -119,6 +128,16 @@ class MainActivity : ComponentActivity() {
                 keypadNumber = incoming
             }
         }
+    }
+
+    private fun addContact() {
+        val intent = Intent(Intent.ACTION_INSERT).setType(ContactsContract.Contacts.CONTENT_TYPE)
+        startActivity(intent)
+    }
+
+    private fun editContact(contactId: Long) {
+        val uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)
+        startActivity(Intent(Intent.ACTION_EDIT, uri))
     }
 
     private fun requestDefaultDialerRoleIfNeeded() {
@@ -179,7 +198,8 @@ private fun ObsidianDialer(
     permissionRevision: Int,
     onCall: (String, PhoneAccountHandle?) -> Unit,
     onRequestDataPermissions: () -> Unit,
-    onRequestDialerRole: () -> Unit
+    onRequestDialerRole: () -> Unit,
+    onAddContact: () -> Unit
 ) {
     val context = LocalContext.current
     var number by rememberSaveable { mutableStateOf(MainActivity.keypadNumber) }
@@ -252,6 +272,8 @@ private fun ObsidianDialer(
                     needsPermission = !hasContactsPermission,
                     onGrant = onRequestDataPermissions,
                     onSelect = { number = it; selectedTab = 0 },
+                    onAddContact = onAddContact,
+                    onEdit = { contactId -> (context as? MainActivity)?.let { it.editContact(contactId) } },
                     onFavorite = { contact ->
                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS) ==
                             PackageManager.PERMISSION_GRANTED
@@ -460,10 +482,15 @@ private fun ContactsContent(
     needsPermission: Boolean,
     onGrant: () -> Unit,
     onSelect: (String) -> Unit,
-    onFavorite: (PhoneContact) -> Unit
+    onFavorite: (PhoneContact) -> Unit,
+    onAddContact: () -> Unit,
+    onEdit: (Long) -> Unit
 ) {
     Column(Modifier.fillMaxSize().padding(top = 34.dp)) {
-        Text("Contacts", color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Contacts", color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
+            TextButton(onClick = onAddContact) { Text("Add contact", color = Gold) }
+        }
         Spacer(Modifier.height(18.dp))
         if (needsPermission) {
             PermissionPrompt("Allow access to display and manage your contacts.", onGrant)
@@ -475,16 +502,16 @@ private fun ContactsContent(
                 if (favorites.isNotEmpty()) {
                     item { Text("FAVORITES", color = Gold, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(vertical = 8.dp)) }
                     items(favorites, key = { "fav-${it.id}-${it.number}" }) { contact ->
-                        ContactRow(contact.name, contact.number, { onSelect(contact.number) }, contact.starred) {
+                        ContactRow(contact.name, contact.number, { onSelect(contact.number) }, contact.starred, {
                             onFavorite(contact)
-                        }
+                        }, { onEdit(contact.id) })
                     }
                     item { Spacer(Modifier.height(14.dp)); Text("ALL CONTACTS", color = MutedText, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(vertical = 8.dp)) }
                 }
                 items(contacts.filter { !it.starred }, key = { "all-${it.id}-${it.number}" }) { contact ->
-                    ContactRow(contact.name, contact.number, { onSelect(contact.number) }, contact.starred) {
+                    ContactRow(contact.name, contact.number, { onSelect(contact.number) }, contact.starred, {
                         onFavorite(contact)
-                    }
+                    }, { onEdit(contact.id) })
                 }
             }
         }
@@ -501,8 +528,8 @@ private fun PermissionPrompt(message: String, onGrant: () -> Unit) {
 }
 
 @Composable
-private fun ContactRow(name: String, detail: String, onClick: () -> Unit, favorite: Boolean = false, onFavorite: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
+private fun ContactRow(name: String, detail: String, onClick: () -> Unit, favorite: Boolean = false, onFavorite: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(42.dp).clip(CircleShape).background(KeyFill), contentAlignment = Alignment.Center) {
             Text(name.take(1).uppercase(), color = Gold, fontSize = 16.sp)
