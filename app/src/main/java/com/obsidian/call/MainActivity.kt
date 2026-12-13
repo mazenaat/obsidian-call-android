@@ -60,6 +60,7 @@ private val CallGreen = Color(0xFF55C477)
 
 class MainActivity : ComponentActivity() {
     private var pendingNumber: String = ""
+    private var pendingAccount: PhoneAccountHandle? = null
     private val permissionRevision = mutableIntStateOf(0)
     private val dialerRoleRequest = registerForActivityResult(StartActivityForResult()) {
         permissionRevision.intValue++
@@ -69,7 +70,7 @@ class MainActivity : ComponentActivity() {
     ) { permissionRevision.intValue++ }
     private val callPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted -> if (granted && pendingNumber.isNotBlank()) placeCall(pendingNumber) }
+    ) { granted -> if (granted && pendingNumber.isNotBlank()) placeCall(pendingNumber, pendingAccount) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
     private fun requestCall(number: String, account: PhoneAccountHandle? = null) {
         if (number.isBlank()) return
         pendingNumber = number
+        pendingAccount = account
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) ==
             PackageManager.PERMISSION_GRANTED
         ) placeCall(number, account) else callPermission.launch(Manifest.permission.CALL_PHONE)
@@ -153,7 +155,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         // Shared only to deliver an ACTION_DIAL number into the Compose screen.
         var keypadNumber by mutableStateOf("")
-            private set
     }
 }
 
