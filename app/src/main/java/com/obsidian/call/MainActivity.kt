@@ -395,7 +395,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun themeInfoJson(context: Context): String {
+fun themeInfoJson(context: Context): String {
     val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
     val isDark = nightMode == Configuration.UI_MODE_NIGHT_YES
     val fallback = TypedValue()
