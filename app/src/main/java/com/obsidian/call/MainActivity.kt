@@ -1,79 +1,575 @@
 package com.obsidian.call
 
-import android.annotation.SuppressLint
-import android.graphics.Color
+import android.Manifest
+import android.app.role.RoleManager
+import android.content.Intent
+import android.content.ContentUris
+import android.provider.ContactsContract
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.telecom.PhoneAccountHandle
+import android.widget.Toast
 import android.os.Bundle
-import android.view.View
-import android.view.WindowManager
-import android.webkit.WebChromeClient
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Backspace
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import java.text.DateFormat
+import java.util.Date
+
+private val Obsidian = Color(0xFF151412)
+private val KeyFill = Color(0xFF242321)
+private val KeyStroke = Color(0xFF34322F)
+private val MainText = Color(0xFFE2E0DC)
+private val MutedText = Color(0xFFAAA7A1)
+private val Gold = Color(0xFFD4AF37)
+private val CallGreen = Color(0xFF55C477)
 
 class MainActivity : ComponentActivity() {
-    private lateinit var webView: WebView
-
-    @SuppressLint("SetJavaScriptEnabled")
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        WindowCompat.setDecorFitsSystemWindows(window, true)
-        window.statusBarColor = Color.rgb(9, 10, 14)
-        window.navigationBarColor = Color.rgb(9, 10, 14)
-        window.decorView.systemUiVisibility = 0
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-
-        webView = WebView(this).apply {
-            setBackgroundColor(Color.rgb(9, 10, 14))
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isVerticalScrollBarEnabled = false
-            isHorizontalScrollBarEnabled = false
-
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = true
-            settings.allowContentAccess = false
-            settings.mediaPlaybackRequiresUserGesture = false
-            settings.javaScriptCanOpenWindowsAutomatically = false
-            settings.setSupportMultipleWindows(false)
-
-            webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
-            loadUrl("file:///android_asset/obsidian_call_design.html")
-        }
-
-        setContentView(webView)
-
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                webView.evaluateJavascript(
-                    """
-                    (function () {
-                      const call = document.getElementById('callScreen');
-                      const incoming = document.getElementById('appleIncomingScreen');
-                      const settings = document.getElementById('settingsScreen');
-                      const detail = document.getElementById('callsDetailScreen');
-                      if (call && call.classList.contains('open')) { closeCall(); return true; }
-                      if (incoming && incoming.classList.contains('open')) { declineIncomingCall(); return true; }
-                      if (settings && settings.classList.contains('open')) { settings.classList.remove('open'); return true; }
-                      if (detail && detail.classList.contains('open')) { closeCallsScreen(); return true; }
-                      return false;
-                    })();
-                    """.trimIndent(),
-                    null
-                )
-            }
-        })
+    private var pendingNumber: String = ""
+    private var pendingAccount: PhoneAccountHandle? = null
+    private val permissionRevision = mutableIntStateOf(0)
+    private val dialerRoleRequest = registerForActivityResult(StartActivityForResult()) {
+        permissionRevision.intValue++
+    }
+    private val runtimePermissions = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissionRevision.intValue++ }
+    private val callPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && pendingNumber.isNotBlank()) placeCall(pendingNumber, pendingAccount)
+        else if (!granted) Toast.makeText(this, "Call permission was denied.", Toast.LENGTH_SHORT).show()
     }
 
-    override fun onDestroy() {
-        if (::webView.isInitialized) {
-            webView.stopLoading()
-            webView.loadUrl("about:blank")
-            webView.destroy()
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.rgb(21, 20, 18)
+        window.navigationBarColor = android.graphics.Color.rgb(21, 20, 18)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
         }
-        super.onDestroy()
+        intent.data?.schemeSpecificPart?.let { keypadNumber = it }
+        requestDefaultDialerRoleIfNeeded()
+        setContent {
+            MaterialTheme {
+                Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Obsidian) {
+                    ObsidianDialer(
+                        permissionRevision = permissionRevision.intValue,
+                        onCall = ::requestCall,
+                        onRequestDialerRole = { requestDefaultDialerRoleIfNeeded() },
+                        onAddContact = { addContact() },
+                        onEditContact = { editContact(it) },
+                        onRequestDataPermissions = {
+                            runtimePermissions.launch(arrayOf(
+                                Manifest.permission.READ_CONTACTS,
+                                Manifest.permission.READ_CALL_LOG,
+                                Manifest.permission.WRITE_CONTACTS,
+                                Manifest.permission.READ_PHONE_STATE
+                            ))
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        permissionRevision.intValue++
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.data?.schemeSpecificPart?.let { incoming ->
+            if (intent.action == Intent.ACTION_DIAL) {
+                // A DIAL intent opens the native keypad with the supplied number.
+                keypadNumber = incoming
+            }
+        }
+    }
+
+    private fun addContact() {
+        val intent = Intent(Intent.ACTION_INSERT).setType(ContactsContract.Contacts.CONTENT_TYPE)
+        startActivity(intent)
+    }
+
+    fun editContact(contactId: Long) {
+        val uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)
+        startActivity(Intent(Intent.ACTION_EDIT, uri))
+    }
+
+    private fun requestDefaultDialerRoleIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val manager = getSystemService(RoleManager::class.java)
+            if (manager != null && manager.isRoleAvailable(RoleManager.ROLE_DIALER) &&
+                !manager.isRoleHeld(RoleManager.ROLE_DIALER)
+            ) {
+                dialerRoleRequest.launch(manager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
+            }
+        } else {
+            val telecom = getSystemService(android.telecom.TelecomManager::class.java)
+            if (telecom?.defaultDialerPackage != packageName) {
+                val request = Intent(android.telecom.TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
+                    .putExtra(android.telecom.TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
+                dialerRoleRequest.launch(request)
+            }
+        }
+    }
+
+    private fun requestCall(number: String, account: PhoneAccountHandle? = null) {
+        if (number.isBlank()) return
+        pendingNumber = number
+        pendingAccount = account
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) ==
+            PackageManager.PERMISSION_GRANTED
+        ) placeCall(number, account) else callPermission.launch(Manifest.permission.CALL_PHONE)
+    }
+
+    private fun placeCall(number: String, account: PhoneAccountHandle? = null) {
+        if (number.isBlank()) return
+        val uri = Uri.fromParts("tel", number, null)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                val telecom = getSystemService(android.telecom.TelecomManager::class.java)
+                if (telecom != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    val extras = Bundle().apply { if (account != null) putParcelable(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account) }
+                    telecom.placeCall(uri, extras)
+                } else {
+                    startActivity(Intent(Intent.ACTION_CALL, uri))
+                }
+            } else startActivity(Intent(Intent.ACTION_CALL, uri))
+        } catch (_: SecurityException) {
+            Toast.makeText(this, "Unable to place call. Check default dialer and call permissions.", Toast.LENGTH_LONG).show()
+        } catch (_: IllegalArgumentException) {
+            Toast.makeText(this, "Invalid phone number or SIM account.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    companion object {
+        // Shared only to deliver an ACTION_DIAL number into the Compose screen.
+        var keypadNumber by mutableStateOf("")
+    }
+}
+
+@Composable
+private fun ObsidianDialer(
+    permissionRevision: Int,
+    onCall: (String, PhoneAccountHandle?) -> Unit,
+    onRequestDataPermissions: () -> Unit,
+    onRequestDialerRole: () -> Unit,
+    onAddContact: () -> Unit,
+    onEditContact: (Long) -> Unit
+) {
+    val context = LocalContext.current
+    var number by rememberSaveable { mutableStateOf(MainActivity.keypadNumber) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var contacts by remember { mutableStateOf(emptyList<PhoneContact>()) }
+    var recents by remember { mutableStateOf(emptyList<RecentCall>()) }
+    var simAccounts by remember { mutableStateOf(emptyList<SimOption>()) }
+    var showSimChooser by remember { mutableStateOf(false) }
+    var pendingSimNumber by remember { mutableStateOf("") }
+    val hasContactsPermission = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.READ_CONTACTS
+    ) == PackageManager.PERMISSION_GRANTED
+    val hasCallLogPermission = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.READ_CALL_LOG
+    ) == PackageManager.PERMISSION_GRANTED
+    val hasPhoneStatePermission = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.READ_PHONE_STATE
+    ) == PackageManager.PERMISSION_GRANTED
+
+    LaunchedEffect(selectedTab, permissionRevision) {
+        if (hasContactsPermission) contacts = TelephonyData.contacts(context)
+        if (hasCallLogPermission) recents = TelephonyData.recentCalls(context)
+        if (hasPhoneStatePermission) simAccounts = TelephonyData.phoneAccounts(context)
+    }
+    LaunchedEffect(MainActivity.keypadNumber) {
+        if (MainActivity.keypadNumber.isNotBlank()) {
+            number = MainActivity.keypadNumber
+            MainActivity.keypadNumber = ""
+        }
+    }
+    BackHandler(enabled = selectedTab != 0) { selectedTab = 0 }
+
+    Column(Modifier.fillMaxSize().background(Obsidian).padding(horizontal = 24.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (selectedTab) {
+                0 -> DialpadContent(number, { number = it }) { dialNumber ->
+                    when {
+                        dialNumber.isBlank() -> Unit
+                        simAccounts.size > 1 -> {
+                            pendingSimNumber = dialNumber
+                            showSimChooser = true
+                        }
+                        else -> onCall(dialNumber, simAccounts.firstOrNull()?.handle)
+                    }
+                }
+                1 -> DataListContent(
+                    title = "Recent calls",
+                    needsPermission = !hasCallLogPermission,
+                    emptyText = "No recent calls",
+                    onGrant = onRequestDataPermissions,
+                    onSelect = { number = it; selectedTab = 0 },
+                    rows = recents.map { call ->
+                        val label = call.name.ifBlank { call.number.ifBlank { "Unknown number" } }
+                        val kind = when (call.type) {
+                            android.provider.CallLog.Calls.INCOMING_TYPE -> "Incoming"
+                            android.provider.CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
+                            android.provider.CallLog.Calls.MISSED_TYPE -> "Missed"
+                            android.provider.CallLog.Calls.REJECTED_TYPE -> "Rejected"
+                            else -> "Call"
+                        }
+                        val duration = "%02d:%02d".format(call.durationSeconds / 60, call.durationSeconds % 60)
+                        Triple(label, "$kind  •  $duration  •  " + DateFormat.getDateTimeInstance(
+                            DateFormat.SHORT, DateFormat.SHORT
+                        ).format(Date(call.dateMillis)), call.number)
+                    }
+                )
+                2 -> ContactsContent(
+                    contacts = contacts,
+                    needsPermission = !hasContactsPermission,
+                    onGrant = onRequestDataPermissions,
+                    onSelect = { number = it; selectedTab = 0 },
+                    onAddContact = onAddContact,
+                    onEdit = onEditContact,
+                    onFavorite = { contact ->
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS) ==
+                            PackageManager.PERMISSION_GRANTED
+                        ) {
+                            if (TelephonyData.setFavorite(context, contact.id, !contact.starred)) {
+                                contacts = TelephonyData.contacts(context)
+                            }
+                        } else onRequestDataPermissions()
+                    }
+                )
+                4 -> SettingsContent(
+                    isDefaultDialer = context.getSystemService(android.telecom.TelecomManager::class.java)
+                        ?.defaultDialerPackage == context.packageName,
+                    contactsGranted = hasContactsPermission,
+                    callLogGranted = hasCallLogPermission,
+                    phoneStateGranted = hasPhoneStatePermission,
+                    onRequestRole = onRequestDialerRole,
+                    onRequestPermissions = onRequestDataPermissions
+                )
+                else -> {
+                    Column(Modifier.fillMaxSize().padding(top = 36.dp)) {
+                        Text("Search", color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
+                        Spacer(Modifier.height(16.dp))
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(color = MainText, fontSize = 18.sp),
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                .background(KeyFill).padding(18.dp),
+                            decorationBox = { inner ->
+                                if (searchQuery.isEmpty()) Text("Name or phone number", color = MutedText)
+                                inner()
+                            }
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        if (!hasContactsPermission) {
+                            PermissionPrompt("Contacts access is required to search your address book.", onRequestDataPermissions)
+                        } else {
+                            val matches = contacts.filter {
+                                it.name.contains(searchQuery, true) || it.number.contains(searchQuery, true)
+                            }
+                            LazyColumn {
+                                items(matches, key = { "${it.id}-${it.number}" }) { contact ->
+                                    ContactRow(contact.name, contact.number, onClick = { number = contact.number; selectedTab = 0 })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (selectedTab != 4) {
+                IconButton(
+                    onClick = { selectedTab = 4 },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp)
+                ) {
+                    Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MutedText)
+                }
+            }
+        }
+        BottomNavigation(selectedTab) { selectedTab = it }
+        Spacer(Modifier.height(8.dp))
+        if (showSimChooser) {
+            AlertDialog(
+                onDismissRequest = { showSimChooser = false },
+                title = { Text("Choose SIM", color = MainText) },
+                text = {
+                    Column {
+                        simAccounts.forEachIndexed { index, option ->
+                            TextButton(onClick = {
+                                showSimChooser = false
+                                onCall(pendingSimNumber, option.handle)
+                            }) {
+                                Text("${option.label.ifBlank { "SIM ${index + 1}" }}", color = MainText)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSimChooser = false }) { Text("Cancel") } },
+                containerColor = KeyFill
+            )
+        }
+    }
+}
+
+@Composable
+private fun DialpadContent(number: String, onNumber: (String) -> Unit, onCall: (String) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < 700.dp
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.weight(0.55f))
+            Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(number, color = MainText, fontSize = 23.sp, letterSpacing = 2.sp)
+                }
+                if (number.isNotEmpty()) {
+                    Box(Modifier.size(38.dp).clickable { onNumber(number.dropLast(1)) }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Backspace, null, tint = MutedText)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            val keys = listOf(
+                listOf("1" to "", "2" to "ABC", "3" to "DEF"),
+                listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"),
+                listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"),
+                listOf("*" to "", "0" to "+", "#" to "")
+            )
+            keys.forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    row.forEach { (digit, letters) ->
+                        DialKey(digit, letters, if (compact) 76.dp else 88.dp) { onNumber(number + digit) }
+                    }
+                }
+                Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(if (compact) 70.dp else 82.dp).clip(CircleShape)
+                    .background(CallGreen).clickable { onCall(number) }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Call, "Call", tint = Color(0xFF07140B), modifier = Modifier.size(28.dp))
+                }
+            }
+            Spacer(Modifier.weight(0.7f))
+        }
+    }
+}
+
+@Composable
+private fun DialKey(digit: String, letters: String, diameter: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    Box(Modifier.size(diameter).clip(CircleShape).background(KeyFill)
+        .border(1.dp, KeyStroke, CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(digit, color = MainText, fontSize = 27.sp, fontWeight = FontWeight.Light)
+            if (letters.isNotEmpty()) Text(letters, color = MutedText, fontSize = 8.sp, letterSpacing = 1.2.sp)
+        }
+    }
+}
+
+@Composable
+private fun DataListContent(
+    title: String,
+    needsPermission: Boolean,
+    emptyText: String,
+    onGrant: () -> Unit,
+    onSelect: (String) -> Unit,
+    rows: List<Triple<String, String, String>>
+) {
+    Column(Modifier.fillMaxSize().padding(top = 34.dp)) {
+        Text(title, color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
+        Spacer(Modifier.height(18.dp))
+        if (needsPermission) PermissionPrompt("Allow access to display your phone data.", onGrant)
+        else if (rows.isEmpty()) Text(emptyText, color = MutedText, modifier = Modifier.padding(top = 20.dp))
+        else LazyColumn {
+            items(rows) { row ->
+                ContactRow(row.first, row.second, onClick = { if (row.third.isNotBlank()) onSelect(row.third) })
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun SettingsContent(
+    isDefaultDialer: Boolean,
+    contactsGranted: Boolean,
+    callLogGranted: Boolean,
+    phoneStateGranted: Boolean,
+    onRequestRole: () -> Unit,
+    onRequestPermissions: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(top = 34.dp)) {
+        Text("Settings & privacy", color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
+        Spacer(Modifier.height(20.dp))
+        Text("Default phone app", color = MainText, fontSize = 16.sp)
+        Text(if (isDefaultDialer) "OBSIDIAN CALL is the default dialer" else "Not set as the default dialer",
+            color = if (isDefaultDialer) CallGreen else MutedText, fontSize = 13.sp)
+        if (!isDefaultDialer) {
+            Button(onClick = onRequestRole, modifier = Modifier.padding(top = 8.dp)) {
+                Text("Set as default dialer")
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        Text("Permissions", color = MainText, fontSize = 16.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("Contacts: ${if (contactsGranted) "Allowed" else "Not allowed"}", color = MutedText)
+        Text("Call history: ${if (callLogGranted) "Allowed" else "Not allowed"}", color = MutedText)
+        Text("SIM information: ${if (phoneStateGranted) "Allowed" else "Not allowed"}", color = MutedText)
+        Button(onClick = onRequestPermissions, modifier = Modifier.padding(top = 8.dp)) {
+            Text("Manage permissions")
+        }
+        Spacer(Modifier.height(22.dp))
+        Text("Privacy", color = MainText, fontSize = 16.sp)
+        Text(
+            "Contacts and call history are read from this device. Favorite changes are written to your local contacts. This build does not upload this data.",
+            color = MutedText, fontSize = 13.sp
+        )
+        Spacer(Modifier.height(16.dp))
+        Text("Call recording is not included. Android restricts call audio capture, and availability depends on the device, system version and region.",
+            color = MutedText, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun ContactsContent(
+    contacts: List<PhoneContact>,
+    needsPermission: Boolean,
+    onGrant: () -> Unit,
+    onSelect: (String) -> Unit,
+    onFavorite: (PhoneContact) -> Unit,
+    onAddContact: () -> Unit,
+    onEdit: (Long) -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(top = 34.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Contacts", color = Gold, fontSize = 13.sp, letterSpacing = 2.sp)
+            TextButton(onClick = onAddContact) { Text("Add contact", color = Gold) }
+        }
+        Spacer(Modifier.height(18.dp))
+        if (needsPermission) {
+            PermissionPrompt("Allow access to display and manage your contacts.", onGrant)
+        } else if (contacts.isEmpty()) {
+            Text("No contacts with phone numbers", color = MutedText, modifier = Modifier.padding(top = 20.dp))
+        } else {
+            LazyColumn {
+                val favorites = contacts.filter { it.starred }
+                if (favorites.isNotEmpty()) {
+                    item { Text("FAVORITES", color = Gold, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(vertical = 8.dp)) }
+                    items(favorites, key = { "fav-${it.id}-${it.number}" }) { contact ->
+                        ContactRow(contact.name, contact.number, { onSelect(contact.number) }, contact.starred, {
+                            onFavorite(contact)
+                        }, { onEdit(contact.id) })
+                    }
+                    item { Spacer(Modifier.height(14.dp)); Text("ALL CONTACTS", color = MutedText, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(vertical = 8.dp)) }
+                }
+                items(contacts.filter { !it.starred }, key = { "all-${it.id}-${it.number}" }) { contact ->
+                    ContactRow(contact.name, contact.number, { onSelect(contact.number) }, contact.starred, {
+                        onFavorite(contact)
+                    }, { onEdit(contact.id) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionPrompt(message: String, onGrant: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(message, color = MutedText)
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onGrant) { Text("Grant permission") }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ContactRow(name: String, detail: String, onClick: () -> Unit, favorite: Boolean = false, onFavorite: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).clip(CircleShape).background(KeyFill), contentAlignment = Alignment.Center) {
+            Text(name.take(1).uppercase(), color = Gold, fontSize = 16.sp)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, color = MainText, fontSize = 15.sp)
+            Spacer(Modifier.height(3.dp))
+            Text(detail, color = MutedText, fontSize = 12.sp)
+        }
+        if (onFavorite != null) Text(if (favorite) "★" else "☆", color = Gold, fontSize = 22.sp, modifier = Modifier.clickable { onFavorite() }.padding(horizontal = 10.dp))
+        Icon(Icons.Default.Call, "Call contact", tint = Gold, modifier = Modifier.size(18.dp))
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(KeyStroke))
+}
+
+@Composable
+private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(42.dp))
+        .background(Color(0xFF191816)).border(1.dp, KeyStroke, RoundedCornerShape(42.dp)).padding(5.dp),
+        horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+        val tabs = listOf(
+            Icons.Default.Dialpad to "Dialpad",
+            Icons.Default.AccessTime to "Recents",
+            Icons.Default.Contacts to "Contacts",
+            Icons.Default.Search to "Search"
+        )
+        tabs.forEachIndexed { index, tab ->
+            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(36.dp))
+                .background(if (selected == index) Color(0xFF35332F) else Color.Transparent)
+                .clickable { onSelect(index) }, horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+                Icon(tab.first, tab.second, tint = MainText, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.height(4.dp))
+                Text(tab.second, color = MainText, fontSize = 10.sp)
+            }
+        }
     }
 }
