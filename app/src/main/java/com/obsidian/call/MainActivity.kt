@@ -241,7 +241,8 @@ private fun ObsidianDialer(
                             android.provider.CallLog.Calls.REJECTED_TYPE -> "Rejected"
                             else -> "Call"
                         }
-                        Triple(label, "$kind  •  " + DateFormat.getDateTimeInstance(
+                        val duration = "%02d:%02d".format(call.durationSeconds / 60, call.durationSeconds % 60)
+                        Triple(label, "$kind  •  $duration  •  " + DateFormat.getDateTimeInstance(
                             DateFormat.SHORT, DateFormat.SHORT
                         ).format(Date(call.dateMillis)), call.number)
                     }
