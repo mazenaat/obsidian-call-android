@@ -6,18 +6,24 @@
 <title>OBSIDIAN CALL</title>
 <style>
 :root {
-  --bg: #090a0e;
-  --glow: #78613b20;
-  --text: #f5f3ee;
-  --muted: #8e8e97;
-  --line: #ffffff14;
+  --system-bg: #090a0e;
+  --system-text: #f5f3ee;
+  --system-muted: #8e8e97;
+  --system-surface: #22232a;
+  --system-outline: #ffffff;
+  --system-on-primary: #090a0e;
+  --bg: var(--system-bg);
+  --glow: color-mix(in srgb, var(--accent) 12%, transparent);
+  --text: var(--system-text);
+  --muted: var(--system-muted);
+  --line: color-mix(in srgb, var(--system-outline) 12%, transparent);
   --key-bg: linear-gradient(145deg, #ffffff12, #ffffff05);
   --key-active: color-mix(in srgb, var(--accent) 18%, transparent);
   --system-accent: #d4b46a;
   --accent: var(--system-accent);
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
-  --dock-bg: rgba(34, 35, 42, 0.58);
-  --dock-border: rgba(255, 255, 255, 0.16);
+  --dock-bg: color-mix(in srgb, var(--system-surface) 78%, transparent);
+  --dock-border: color-mix(in srgb, var(--system-outline) 16%, transparent);
   --lens-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05));
   --lens-border: rgba(255, 255, 255, 0.32);
   --lens-shadow: 0 6px 20px rgba(0, 0, 0, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.35), inset 0 -1px 1px rgba(0, 0, 0, 0.25);
@@ -28,17 +34,23 @@
 }
 
 [data-theme="light"] {
-  --bg: #f4f2ed;
-  --glow: #8f1d3214;
-  --text: #141418;
-  --muted: #6e6e78;
-  --line: #00000012;
+  --system-bg: #f4f2ed;
+  --system-text: #141418;
+  --system-muted: #6e6e78;
+  --system-surface: #ffffff;
+  --system-outline: #000000;
+  --system-on-primary: #ffffff;
+  --bg: var(--system-bg);
+  --glow: color-mix(in srgb, var(--accent) 9%, transparent);
+  --text: var(--system-text);
+  --muted: var(--system-muted);
+  --line: color-mix(in srgb, var(--system-outline) 10%, transparent);
   --key-bg: linear-gradient(145deg, #ffffffcc, #ffffff70);
   --key-active: color-mix(in srgb, var(--accent) 18%, transparent);
   --accent: var(--system-accent);
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
-  --dock-bg: rgba(255, 255, 255, 0.68);
-  --dock-border: rgba(0, 0, 0, 0.10);
+  --dock-bg: color-mix(in srgb, var(--system-surface) 82%, transparent);
+  --dock-border: color-mix(in srgb, var(--system-outline) 10%, transparent);
   --lens-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.35));
   --lens-border: rgba(255, 255, 255, 0.95);
   --lens-shadow: 0 6px 18px rgba(0, 0, 0, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.9), inset 0 -1px 1px rgba(0, 0, 0, 0.06);
@@ -147,9 +159,9 @@ body{
 }
 .action-pill:active{border-color:var(--accent);background:var(--accent-soft)}
 .action-pill.primary{
- background:var(--accent);border-color:var(--accent);color:#fff;
+ background:var(--accent);border-color:var(--accent);color:var(--system-on-primary);
 }
-[data-theme="dark"] .action-pill.primary{color:#090a0e;font-weight:500}
+[data-theme="dark"] .action-pill.primary{color:var(--system-on-primary);font-weight:500}
 
 .call-log-card{
  padding:14px;border-radius:18px;
@@ -1304,7 +1316,14 @@ function toggleTheme(){ syncSystemTheme(); }
 function applySystemTheme(info){
   if (!info) return;
   document.documentElement.setAttribute('data-theme', info.dark ? 'dark' : 'light');
-  if (info.accent) document.documentElement.style.setProperty('--system-accent', info.accent);
+  const root = document.documentElement;
+  if (info.accent) root.style.setProperty('--system-accent', info.accent);
+  if (info.background) root.style.setProperty('--system-bg', info.background);
+  if (info.text) root.style.setProperty('--system-text', info.text);
+  if (info.muted) root.style.setProperty('--system-muted', info.muted);
+  if (info.surface) root.style.setProperty('--system-surface', info.surface);
+  if (info.outline) root.style.setProperty('--system-outline', info.outline);
+  if (info.onPrimary) root.style.setProperty('--system-on-primary', info.onPrimary);
   const btn = document.getElementById('themeBtn');
   if (btn) btn.textContent = 'System';
 }
