@@ -1,6 +1,7 @@
 package com.obsidian.call
 
 import android.content.Context
+import android.content.ContentValues
 import android.provider.CallLog
 import android.provider.ContactsContract
 
@@ -21,6 +22,20 @@ data class RecentCall(
 )
 
 object TelephonyData {
+    fun setFavorite(context: Context, contactId: Long, favorite: Boolean): Boolean {
+        return try {
+            val values = ContentValues().apply {
+                put(ContactsContract.Contacts.STARRED, if (favorite) 1 else 0)
+            }
+            context.contentResolver.update(
+                ContactsContract.Contacts.CONTENT_URI,
+                values,
+                ContactsContract.Contacts._ID + "=?",
+                arrayOf(contactId.toString())
+            ) > 0
+        } catch (_: SecurityException) { false }
+    }
+
     fun contacts(context: Context): List<PhoneContact> {
         val result = mutableListOf<PhoneContact>()
         val projection = arrayOf(
