@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.ContentValues
 import android.provider.CallLog
 import android.provider.ContactsContract
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
 
 data class PhoneContact(
     val id: Long,
@@ -11,6 +13,8 @@ data class PhoneContact(
     val number: String,
     val starred: Boolean
 )
+
+data class SimOption(val handle: PhoneAccountHandle, val label: String)
 
 data class RecentCall(
     val id: Long,
@@ -22,6 +26,16 @@ data class RecentCall(
 )
 
 object TelephonyData {
+    fun phoneAccounts(context: Context): List<SimOption> {
+        return try {
+            val telecom = context.getSystemService(TelecomManager::class.java) ?: return emptyList()
+            telecom.callCapablePhoneAccounts.map { handle ->
+                val account = telecom.getPhoneAccount(handle)
+                SimOption(handle, account?.label?.toString()?.takeIf { it.isNotBlank() } ?: handle.id)
+            }
+        } catch (_: SecurityException) { emptyList() }
+    }
+
     fun setFavorite(context: Context, contactId: Long, favorite: Boolean): Boolean {
         return try {
             val values = ContentValues().apply {
