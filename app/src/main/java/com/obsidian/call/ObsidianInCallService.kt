@@ -4,6 +4,7 @@ import android.content.Intent
 import android.telecom.Call
 import android.telecom.InCallService
 import java.util.concurrent.CopyOnWriteArrayList
+import androidx.compose.runtime.mutableIntStateOf
 
 class ObsidianInCallService : InCallService() {
     override fun onCreate() { super.onCreate(); ActiveCall.service = this }
@@ -32,21 +33,25 @@ class ObsidianInCallService : InCallService() {
 
 object ActiveCall {
     val calls = CopyOnWriteArrayList<Call>()
+    val revision = mutableIntStateOf(0)
     @Volatile var current: Call? = null
     @Volatile var service: ObsidianInCallService? = null
 
     fun add(call: Call) {
         calls.addIfAbsent(call)
         current = call
+        revision.intValue++
     }
 
     fun onStateChanged(call: Call, state: Int) {
         if (state == Call.STATE_ACTIVE || state == Call.STATE_RINGING || current == null) current = call
+        revision.intValue++
     }
 
     fun remove(call: Call) {
         calls.remove(call)
         if (current === call) current = calls.lastOrNull()
+        revision.intValue++
     }
 
     fun switchCall() {
@@ -55,5 +60,6 @@ object ActiveCall {
         if (previous?.state == Call.STATE_ACTIVE) previous.hold()
         current = next
         if (next.state == Call.STATE_HOLDING) next.unhold()
+        revision.intValue++
     }
 }
