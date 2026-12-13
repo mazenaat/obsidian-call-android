@@ -1,12 +1,16 @@
 package com.obsidian.call
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.telecom.Call
 import android.telecom.CallAudioState
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +33,7 @@ class InCallActivity : ComponentActivity() {
                     var state by remember { mutableIntStateOf(call?.state ?: Call.STATE_DISCONNECTED) }
                     var muted by remember { mutableStateOf(false) }
                     var speaker by remember { mutableStateOf(false) }
+                    var showKeypad by remember { mutableStateOf(false) }
                     DisposableEffect(call) {
                         val callback = object : Call.Callback() {
                             override fun onStateChanged(call: Call, newState: Int) { state = newState }
@@ -37,7 +42,7 @@ class InCallActivity : ComponentActivity() {
                         onDispose { call?.unregisterCallback(callback) }
                     }
                     Column(
-                        Modifier.fillMaxSize().padding(24.dp),
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -85,6 +90,36 @@ class InCallActivity : ComponentActivity() {
                                     if (active?.state == Call.STATE_ACTIVE) active.hold() else active?.unhold()
                                 }) { Text(if (state == Call.STATE_HOLDING) "Resume" else "Hold") }
                                 Button(onClick = { ActiveCall.current?.disconnect() }) { Text("End call") }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Button(onClick = { showKeypad = !showKeypad }) {
+                                Text(if (showKeypad) "Hide keypad" else "Keypad / DTMF")
+                            }
+                            if (showKeypad) {
+                                val keypad = listOf(
+                                    listOf("1", "2", "3"),
+                                    listOf("4", "5", "6"),
+                                    listOf("7", "8", "9"),
+                                    listOf("*", "0", "#")
+                                )
+                                keypad.forEach { row ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                                        row.forEach { key ->
+                                            Button(
+                                                modifier = Modifier.padding(4.dp).weight(1f),
+                                                onClick = {
+                                                    val active = ActiveCall.current
+                                                    if (active != null && key.length == 1) {
+                                                        active.playDtmfTone(key[0])
+                                                        Handler(Looper.getMainLooper()).postDelayed(
+                                                            { active.stopDtmfTone() }, 140
+                                                        )
+                                                    }
+                                                }
+                                            ) { Text(key) }
+                                        }
+                                    }
+                                }
                             }
                         } else {
                             Button(onClick = { finish() }) { Text("Close") }
