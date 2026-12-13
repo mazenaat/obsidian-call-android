@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         requestDefaultDialerRoleIfNeeded()
         setContent {
             MaterialTheme {
-                Surface(Modifier.fillMaxSize(), color = Obsidian) {
+                Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Obsidian) {
                     ObsidianDialer(
                         permissionRevision = permissionRevision.intValue,
                         onCall = ::requestCall,
