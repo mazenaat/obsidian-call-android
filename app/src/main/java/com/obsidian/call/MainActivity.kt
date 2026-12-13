@@ -263,10 +263,8 @@ private fun ObsidianDialer(
                     }
                 )
                 4 -> SettingsContent(
-                    isDefaultDialer = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                        val roleManager = context.getSystemService(RoleManager::class.java)
-                        roleManager?.isRoleHeld(RoleManager.ROLE_DIALER) == true
-                    } else false,
+                    isDefaultDialer = context.getSystemService(android.telecom.TelecomManager::class.java)
+                        ?.defaultDialerPackage == context.packageName,
                     contactsGranted = hasContactsPermission,
                     callLogGranted = hasCallLogPermission,
                     phoneStateGranted = hasPhoneStatePermission,
