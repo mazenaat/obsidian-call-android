@@ -17,9 +17,6 @@ class ObsidianInCallService : InCallService() {
         val callback = object : Call.Callback() {
             override fun onStateChanged(call: Call, state: Int) {
                 ActiveCall.onStateChanged(call, state)
-                val intent = Intent(this@ObsidianInCallService, InCallActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                startActivity(intent)
             }
         }
         callCallbacks[call] = callback
