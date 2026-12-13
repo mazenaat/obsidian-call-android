@@ -15,6 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -135,7 +136,7 @@ class MainActivity : ComponentActivity() {
         startActivity(intent)
     }
 
-    private fun editContact(contactId: Long) {
+    fun editContact(contactId: Long) {
         val uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)
         startActivity(Intent(Intent.ACTION_EDIT, uri))
     }
@@ -527,6 +528,7 @@ private fun PermissionPrompt(message: String, onGrant: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContactRow(name: String, detail: String, onClick: () -> Unit, favorite: Boolean = false, onFavorite: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(vertical = 14.dp),
