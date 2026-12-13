@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
@@ -331,14 +332,16 @@ private fun ObsidianDialer(
             if (selectedTab != 4) {
                 IconButton(
                     onClick = { selectedTab = 4 },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp)
+                    modifier = Modifier.align(Alignment.TopStart).padding(top = 4.dp)
                 ) {
-                    Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MutedText)
+                    Icon(Icons.Default.Menu, contentDescription = "Open settings", tint = MainText)
                 }
             }
         }
-        BottomNavigation(selectedTab) { selectedTab = it }
-        Spacer(Modifier.height(8.dp))
+        if (selectedTab != 4) {
+            BottomNavigation(selectedTab) { selectedTab = it }
+            Spacer(Modifier.height(20.dp))
+        }
         if (showSimChooser) {
             AlertDialog(
                 onDismissRequest = { showSimChooser = false },
