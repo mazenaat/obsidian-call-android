@@ -1,0 +1,79 @@
+package com.obsidian.call
+
+import android.os.Bundle
+import android.telecom.Call
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+class InCallActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme {
+                Surface(Modifier.fillMaxSize().background(Color(0xFF151412)), color = Color(0xFF151412)) {
+                    val call = ActiveCall.current
+                    var state by remember { mutableIntStateOf(call?.state ?: Call.STATE_DISCONNECTED) }
+                    DisposableEffect(call) {
+                        val callback = object : Call.Callback() {
+                            override fun onStateChanged(call: Call, newState: Int) { state = newState }
+                        }
+                        call?.registerCallback(callback)
+                        onDispose { call?.unregisterCallback(callback) }
+                    }
+                    Column(
+                        Modifier.fillMaxSize().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text("OBSIDIAN CALL", color = Color(0xFFD4AF37), fontSize = 14.sp)
+                        Spacer(Modifier.height(28.dp))
+                        Text(call?.details?.handle?.schemeSpecificPart ?: "Unknown number",
+                            color = Color.White, fontSize = 25.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            when (state) {
+                                Call.STATE_RINGING -> "Incoming call"
+                                Call.STATE_DIALING -> "Calling…"
+                                Call.STATE_ACTIVE -> "Connected"
+                                Call.STATE_HOLDING -> "On hold"
+                                else -> "Call ended"
+                            }, color = Color.LightGray
+                        )
+                        Spacer(Modifier.height(40.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            if (state == Call.STATE_RINGING) {
+                                Button(onClick = { ActiveCall.current?.answer(android.telecom.VideoProfile.STATE_AUDIO_ONLY) }) {
+                                    Text("Answer")
+                                }
+                                Button(onClick = { ActiveCall.current?.reject(false, null) }) {
+                                    Text("Decline")
+                                }
+                            } else if (state == Call.STATE_ACTIVE || state == Call.STATE_HOLDING) {
+                                Button(onClick = {
+                                    val c = ActiveCall.current
+                                    if (c?.state == Call.STATE_ACTIVE) c.hold() else c?.unhold()
+                                }) { Text(if (state == Call.STATE_HOLDING) "Resume" else "Hold") }
+                                Button(onClick = { ActiveCall.current?.disconnect() }) { Text("End call") }
+                            } else {
+                                Button(onClick = { finish() }) { Text("Close") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
