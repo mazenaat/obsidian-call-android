@@ -22,4 +22,6 @@ This branch is the native Android implementation track. The existing design dire
 
 ## Build
 
+The same CI workflow is present on the base branch so pull requests can be validated before integration.
+
 The GitHub Actions workflow is configured to build a debug APK with JDK 17, Android SDK 35 and Gradle 8.9. A successful CI run and a device test are required before release.
