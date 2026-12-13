@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.telecom.PhoneAccountHandle
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -72,7 +73,10 @@ class MainActivity : ComponentActivity() {
     ) { permissionRevision.intValue++ }
     private val callPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted -> if (granted && pendingNumber.isNotBlank()) placeCall(pendingNumber, pendingAccount) }
+    ) { granted ->
+        if (granted && pendingNumber.isNotBlank()) placeCall(pendingNumber, pendingAccount)
+        else if (!granted) Toast.makeText(this, "Call permission was denied.", Toast.LENGTH_SHORT).show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -125,6 +129,13 @@ class MainActivity : ComponentActivity() {
             ) {
                 dialerRoleRequest.launch(manager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
             }
+        } else {
+            val telecom = getSystemService(android.telecom.TelecomManager::class.java)
+            if (telecom?.defaultDialerPackage != packageName) {
+                val request = Intent(android.telecom.TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
+                    .putExtra(android.telecom.TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
+                dialerRoleRequest.launch(request)
+            }
         }
     }
 
@@ -151,7 +162,9 @@ class MainActivity : ComponentActivity() {
                 }
             } else startActivity(Intent(Intent.ACTION_CALL, uri))
         } catch (_: SecurityException) {
-            callPermission.launch(Manifest.permission.CALL_PHONE)
+            Toast.makeText(this, "Unable to place call. Check default dialer and call permissions.", Toast.LENGTH_LONG).show()
+        } catch (_: IllegalArgumentException) {
+            Toast.makeText(this, "Invalid phone number or SIM account.", Toast.LENGTH_LONG).show()
         }
     }
 
