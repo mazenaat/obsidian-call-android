@@ -1,26 +1,21 @@
-# OBSIDIAN CALL — Android Native starter
+# OBSIDIAN CALL — Native rebuild
 
-This is the first native Kotlin + Jetpack Compose port of the saved `obsidian_call_ios_preview.html`.
+This branch is the clean Kotlin/Jetpack Compose rebuild track. The supplied device screenshot is the visual source of truth: preserve the dial pad geometry, dark charcoal surfaces, green call action, and rounded four-item bottom bar. Do not redesign the UI.
 
-## Current milestone
-- Native Compose screens for Home / Dialer, Contacts, Activity, Privacy placeholder, bottom navigation, and call-screen preview.
-- Original dark obsidian / restrained-gold visual direction carried over.
-- Dialpad input, delete, page navigation, and local contact filtering are interactive.
+## Current implementation stage
+- Native Compose dial pad matching the supplied screenshot's structure.
+- Status/navigation bar insets are respected; app content is not laid out under the status bar.
+- Dial pad input and backspace are native controls (no WebView text-selection behavior).
+- Call action uses Android ACTION_CALL after runtime CALL_PHONE permission.
 
-## Not implemented yet (must not be mistaken for working phone features)
-- Real SIM calls / Android Telecom integration.
-- Default dialer role and incoming-call UI.
-- Reading device contacts and call log.
-- Mute, speaker, hold, DTMF, call waiting, add-call, and contact creation actions.
-- Privacy center and settings functionality.
+## Not yet implemented
+- Default dialer role and native InCallService UI.
+- Native Contacts provider and call-log integration.
+- Search, recents, contacts pages and settings behavior.
+- SIM selection and full dual-SIM routing.
+- Call controls (mute, speaker, hold, DTMF, add call) and incoming-call experience.
 
-The supplied HTML itself simulated call state with JavaScript and displayed sample contacts/history. This project deliberately labels the call overlay as a preview until Telecom is connected.
+Do not treat this milestone as a completed replacement dialer. Those features require Android Telecom integration and device testing.
 
 ## Build
-Open with Android Studio (JDK 17, Android SDK 35), or run:
-`./gradlew assembleDebug`
-
-APK output:
-`app/build/outputs/apk/debug/app-debug.apk`
-
-The project currently includes no Gradle wrapper binary; GitHub Actions can generate/use a wrapper or Android Studio can sync it after opening.
+GitHub Actions workflow builds a debug APK using JDK 17 and Android SDK 35.
