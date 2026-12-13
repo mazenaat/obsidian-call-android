@@ -12,9 +12,10 @@
   --muted: #8e8e97;
   --line: #ffffff14;
   --key-bg: linear-gradient(145deg, #ffffff12, #ffffff05);
-  --key-active: #d4b46a30;
-  --accent: #d4b46a;
-  --accent-soft: #d4b46a18;
+  --key-active: color-mix(in srgb, var(--accent) 18%, transparent);
+  --system-accent: #d4b46a;
+  --accent: var(--system-accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --dock-bg: rgba(34, 35, 42, 0.58);
   --dock-border: rgba(255, 255, 255, 0.16);
   --lens-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05));
@@ -33,9 +34,9 @@
   --muted: #6e6e78;
   --line: #00000012;
   --key-bg: linear-gradient(145deg, #ffffffcc, #ffffff70);
-  --key-active: #8f1d3222;
-  --accent: #8f1d32;
-  --accent-soft: #8f1d3214;
+  --key-active: color-mix(in srgb, var(--accent) 18%, transparent);
+  --accent: var(--system-accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --dock-bg: rgba(255, 255, 255, 0.68);
   --dock-border: rgba(0, 0, 0, 0.10);
   --lens-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.35));
@@ -48,6 +49,8 @@
 }
 
 *{box-sizing:border-box}
+html,body,.app,button,.nav,.item,.suggestion-row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 body{
  margin:0;background:var(--bg);color:var(--text);
  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
@@ -967,7 +970,7 @@ button:active,
  <div class="setting-row">
   <div class="setting-main">
    <div class="setting-title">Theme Mode</div>
-   <div class="setting-sub">Switch between Obsidian Dark and Light glass theme</div>
+   <div class="setting-sub">Follows your Android wallpaper colors and system light/dark mode</div>
   </div>
   <button class="mini-btn" id="themeBtn" onclick="toggleTheme()">Dark</button>
  </div>
@@ -1114,6 +1117,8 @@ window.__obsidianInitComplete = false;
 window.__obsidianLastError = '';
 window.addEventListener('error', function(e) { window.__obsidianLastError = (e.message || 'Script error') + ' @ ' + (e.lineno || '?'); });
 window.addEventListener('unhandledrejection', function(e) { window.__obsidianLastError = 'Promise: ' + String(e.reason); });
+document.addEventListener('contextmenu', function(e) { if (!e.target.closest('input,textarea,[contenteditable="true"]')) e.preventDefault(); });
+document.addEventListener('selectstart', function(e) { if (!e.target.closest('input,textarea,[contenteditable="true"]')) e.preventDefault(); });
 let current = 0, value = '', recFilter = 'all', simLineIndex = 1;
 let activePlayId = null, playTimer = null, playPct = 0;
 
@@ -1294,11 +1299,22 @@ const settingsScreen = document.getElementById('settingsScreen');
 document.getElementById('openSettingsBtn').addEventListener('click', () => settingsScreen.classList.add('open'));
 document.getElementById('closeSettingsBtn').addEventListener('click', () => settingsScreen.classList.remove('open'));
 
-function toggleTheme(){
-  const html = document.documentElement;
-  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  html.setAttribute('data-theme', next);
-  document.getElementById('themeBtn').textContent = next === 'dark' ? 'Dark' : 'Light';
+function toggleTheme(){ syncSystemTheme(); }
+
+function applySystemTheme(info){
+  if (!info) return;
+  document.documentElement.setAttribute('data-theme', info.dark ? 'dark' : 'light');
+  if (info.accent) document.documentElement.style.setProperty('--system-accent', info.accent);
+  const btn = document.getElementById('themeBtn');
+  if (btn) btn.textContent = 'System';
+}
+
+function syncSystemTheme(){
+  try {
+    if (window.ObsidianNative && window.ObsidianNative.getThemeInfo) {
+      applySystemTheme(JSON.parse(window.ObsidianNative.getThemeInfo()));
+    }
+  } catch (error) { console.error('System theme sync failed', error); }
 }
 
 function cycleSimLine(){
@@ -1380,6 +1396,19 @@ function closeCallsScreen(){
   stopRecAudio();
   document.getElementById('callsDetailScreen').classList.remove('open');
 }
+
+window.handleAndroidBack = function(){
+  const settings = document.getElementById('settingsScreen');
+  const details = document.getElementById('callsDetailScreen');
+  const incoming = document.getElementById('appleIncomingScreen');
+  const call = document.getElementById('callScreen');
+  if (details && details.classList.contains('open')) { closeCallsScreen(); return true; }
+  if (settings && settings.classList.contains('open')) { settings.classList.remove('open'); return true; }
+  if (incoming && incoming.classList.contains('open')) { incoming.classList.remove('open'); return true; }
+  if (call && call.classList.contains('open')) { call.classList.remove('open'); return true; }
+  if (current !== 0) { go(0); return true; }
+  return false;
+};
 
 function saveDetailNote(){
   if (!activeInfoEntry) return;
@@ -1763,6 +1792,7 @@ if (window.ObsidianNative) {
   try { window.refreshNativeData(window.ObsidianNative.requestData()); } catch(error) { console.error(error); }
 }
 window.__obsidianInitComplete = true;
+syncSystemTheme();
 
 </script>
 </body>
