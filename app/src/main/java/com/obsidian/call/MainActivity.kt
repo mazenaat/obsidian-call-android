@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
                         onCall = ::requestCall,
                         onRequestDialerRole = { requestDefaultDialerRoleIfNeeded() },
                         onAddContact = { addContact() },
+                        onEditContact = { editContact(it) },
                         onRequestDataPermissions = {
                             runtimePermissions.launch(arrayOf(
                                 Manifest.permission.READ_CONTACTS,
@@ -200,7 +201,8 @@ private fun ObsidianDialer(
     onCall: (String, PhoneAccountHandle?) -> Unit,
     onRequestDataPermissions: () -> Unit,
     onRequestDialerRole: () -> Unit,
-    onAddContact: () -> Unit
+    onAddContact: () -> Unit,
+    onEditContact: (Long) -> Unit
 ) {
     val context = LocalContext.current
     var number by rememberSaveable { mutableStateOf(MainActivity.keypadNumber) }
@@ -274,7 +276,7 @@ private fun ObsidianDialer(
                     onGrant = onRequestDataPermissions,
                     onSelect = { number = it; selectedTab = 0 },
                     onAddContact = onAddContact,
-                    onEdit = { contactId -> (context as? MainActivity)?.let { it.editContact(contactId) } },
+                    onEdit = onEditContact,
                     onFavorite = { contact ->
                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS) ==
                             PackageManager.PERMISSION_GRANTED
