@@ -57,13 +57,13 @@ import androidx.core.view.WindowCompat
 import java.text.DateFormat
 import java.util.Date
 
-private val Obsidian = Color(0xFF151412)
-private val KeyFill = Color(0xFF242321)
-private val KeyStroke = Color(0xFF34322F)
-private val MainText = Color(0xFFE2E0DC)
-private val MutedText = Color(0xFFAAA7A1)
-private val Gold = Color(0xFFD4AF37)
-private val CallGreen = Color(0xFF55C477)
+private val Obsidian = Color(0xFF090A0E)
+private val KeyFill = Color(0xFF202127)
+private val KeyStroke = Color(0x26FFFFFF)
+private val MainText = Color(0xFFF5F3EE)
+private val MutedText = Color(0xFF8E8E97)
+private val Gold = Color(0xFFD4B46A)
+private val CallGreen = Color(0xFF59C173)
 
 class MainActivity : ComponentActivity() {
     private var pendingNumber: String = ""
@@ -365,52 +365,100 @@ private fun ObsidianDialer(
 @Composable
 private fun DialpadContent(number: String, onNumber: (String) -> Unit, onCall: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxHeight < 700.dp
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.weight(0.55f))
-            Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(number, color = MainText, fontSize = 23.sp, letterSpacing = 2.sp)
+        val keypadWidth = minOf(maxWidth, 336.dp)
+        val keyDiameter = ((keypadWidth - 48.dp) / 3).coerceAtLeast(72.dp)
+        val compact = maxHeight < 680.dp
+        Column(
+            Modifier.fillMaxSize().padding(bottom = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Bottom
+        ) {
+            Spacer(Modifier.weight(1f))
+            Row(
+                Modifier.width(keypadWidth).height(54.dp).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Text(
+                        number,
+                        color = MainText,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = 2.sp,
+                        maxLines = 1
+                    )
                 }
                 if (number.isNotEmpty()) {
-                    Box(Modifier.size(38.dp).clickable { onNumber(number.dropLast(1)) }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Backspace, null, tint = MutedText)
+                    Box(
+                        Modifier.size(38.dp).clickable { onNumber(number.dropLast(1)) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Backspace, contentDescription = "Delete", tint = MutedText)
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
             val keys = listOf(
                 listOf("1" to "", "2" to "ABC", "3" to "DEF"),
                 listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"),
-                listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"),
-                listOf("*" to "", "0" to "+", "#" to "")
+                listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ")
             )
             keys.forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Row(
+                    Modifier.width(keypadWidth),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)
+                ) {
                     row.forEach { (digit, letters) ->
-                        DialKey(digit, letters, if (compact) 76.dp else 88.dp) { onNumber(number + digit) }
+                        DialKey(digit, letters, keyDiameter) { onNumber(number + digit) }
                     }
                 }
-                Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+                Spacer(Modifier.height(if (compact) 7.dp else 11.dp))
             }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(if (compact) 70.dp else 82.dp).clip(CircleShape)
-                    .background(CallGreen).clickable { onCall(number) }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Call, "Call", tint = Color(0xFF07140B), modifier = Modifier.size(28.dp))
+            Row(
+                Modifier.width(keypadWidth),
+                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)
+            ) {
+                DialKey("*", "", keyDiameter) { onNumber(number + "*") }
+                DialKey("0", "+", keyDiameter) { onNumber(number + "0") }
+                DialKey("#", "", keyDiameter) { onNumber(number + "#") }
+            }
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.width(keypadWidth), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(76.dp).clip(CircleShape).background(CallGreen)
+                        .clickable { onCall(number) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Call,
+                        contentDescription = "Call",
+                        tint = Color(0xFF090A0E),
+                        modifier = Modifier.size(26.dp)
+                    )
                 }
             }
-            Spacer(Modifier.weight(0.7f))
         }
     }
 }
 
 @Composable
-private fun DialKey(digit: String, letters: String, diameter: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
-    Box(Modifier.size(diameter).clip(CircleShape).background(KeyFill)
-        .border(1.dp, KeyStroke, CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+private fun DialKey(
+    digit: String,
+    letters: String,
+    diameter: androidx.compose.ui.unit.Dp,
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier.size(diameter).clip(CircleShape)
+            .background(KeyFill.copy(alpha = 0.88f))
+            .border(1.dp, KeyStroke, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(digit, color = MainText, fontSize = 27.sp, fontWeight = FontWeight.Light)
-            if (letters.isNotEmpty()) Text(letters, color = MutedText, fontSize = 8.sp, letterSpacing = 1.2.sp)
+            if (letters.isNotEmpty()) {
+                Text(letters, color = MutedText, fontSize = 8.sp, letterSpacing = 1.8.sp)
+            }
         }
     }
 }
@@ -552,9 +600,15 @@ private fun ContactRow(name: String, detail: String, onClick: () -> Unit, favori
 
 @Composable
 private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(42.dp))
-        .background(Color(0xFF191816)).border(1.dp, KeyStroke, RoundedCornerShape(42.dp)).padding(5.dp),
-        horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+    val shape = RoundedCornerShape(50.dp)
+    Row(
+        Modifier.fillMaxWidth().height(74.dp).clip(shape)
+            .background(Color(0x9422232A))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
+            .padding(7.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         val tabs = listOf(
             Icons.Default.Dialpad to "Dialpad",
             Icons.Default.AccessTime to "Recents",
@@ -562,13 +616,23 @@ private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
             Icons.Default.Search to "Search"
         )
         tabs.forEachIndexed { index, tab ->
-            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(36.dp))
-                .background(if (selected == index) Color(0xFF35332F) else Color.Transparent)
-                .clickable { onSelect(index) }, horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center) {
-                Icon(tab.first, tab.second, tint = MainText, modifier = Modifier.size(20.dp))
+            Column(
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(40.dp))
+                    .background(
+                        if (selected == index) Color.White.copy(alpha = 0.14f)
+                        else Color.Transparent
+                    )
+                    .clickable { onSelect(index) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(tab.first, contentDescription = tab.second,
+                    tint = if (selected == index) MainText else MutedText,
+                    modifier = Modifier.size(20.dp))
                 Spacer(Modifier.height(4.dp))
-                Text(tab.second, color = MainText, fontSize = 10.sp)
+                Text(tab.second,
+                    color = if (selected == index) MainText else MutedText,
+                    fontSize = 10.sp)
             }
         }
     }
