@@ -363,7 +363,7 @@ private fun ContactsContent(
                     }
                     item { Spacer(Modifier.height(14.dp)); Text("ALL CONTACTS", color = MutedText, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(vertical = 8.dp)) }
                 }
-                items(contacts, key = { "all-${it.id}-${it.number}" }) { contact ->
+                items(contacts.filter { !it.starred }, key = { "all-${it.id}-${it.number}" }) { contact ->
                     ContactRow(contact.name, contact.number, { onSelect(contact.number) }, contact.starred) {
                         onFavorite(contact)
                     }
