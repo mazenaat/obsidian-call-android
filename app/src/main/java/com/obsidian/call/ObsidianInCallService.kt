@@ -137,10 +137,13 @@ class InCallActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
             android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         webView = WebView(this).apply {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            isLongClickable = false
+            setOnLongClickListener { true }
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
@@ -168,11 +171,21 @@ class InCallActivity : ComponentActivity() {
             addJavascriptInterface(CallScreenBridge(), "ObsidianNative")
         }
         setContentView(webView)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
+            val safe = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            androidx.core.view.WindowInsetsCompat.CONSUMED
+        }
+        androidx.core.view.ViewCompat.requestApplyInsets(webView)
         webView.loadUrl("file:///android_asset/index.html")
     }
 
     inner class CallScreenBridge {
         @JavascriptInterface fun requestData(): String = "{\"contacts\":[],\"recents\":[]}"
+        @JavascriptInterface fun getThemeInfo(): String = themeInfoJson(this@InCallActivity)
         @JavascriptInterface fun placeCall(number: String) {
             runOnUiThread { startActivity(Intent(Intent.ACTION_CALL, android.net.Uri.fromParts("tel", number, null))) }
         }
