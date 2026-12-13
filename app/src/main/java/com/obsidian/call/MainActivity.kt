@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
+        intent.data?.schemeSpecificPart?.let { keypadNumber = it }
         requestDefaultDialerRoleIfNeeded()
         setContent {
             MaterialTheme {
