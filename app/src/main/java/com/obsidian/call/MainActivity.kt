@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -239,6 +240,24 @@ private fun ObsidianDialer(
             MainActivity.keypadNumber = ""
         }
     }
+    val dialSuggestions = remember(number, contacts, recents) {
+        if (number.isBlank()) emptyList() else {
+            val typedDigits = number.filter { it.isDigit() }
+            if (typedDigits.isBlank()) emptyList() else {
+                val recentAsContacts = recents.map { call ->
+                    PhoneContact(-call.id, call.name.ifBlank { call.number.ifBlank { "Unknown number" } }, call.number, false)
+                }
+                (contacts + recentAsContacts)
+                    .filter { contact ->
+                        val candidate = contact.number.filter { it.isDigit() }
+                        candidate.isNotBlank() && (candidate.startsWith(typedDigits) || candidate.contains(typedDigits))
+                    }
+                    .distinctBy { it.number.filter { digit -> digit.isDigit() } }
+                    .take(5)
+            }
+        }
+    }
+
     BackHandler(enabled = selectedTab != 0) {
         selectedTab = if (selectedTab == 4) previousTab else 0
     }
@@ -246,7 +265,12 @@ private fun ObsidianDialer(
     Column(Modifier.fillMaxSize().background(Obsidian).padding(horizontal = 24.dp)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (selectedTab) {
-                0 -> DialpadContent(number, { number = it }) { dialNumber ->
+                0 -> DialpadContent(
+                    number = number,
+                    suggestions = dialSuggestions,
+                    onNumber = { number = it },
+                    onSuggestionSelected = { number = it }
+                ) { dialNumber ->
                     when {
                         dialNumber.isBlank() -> Unit
                         simAccounts.size > 1 -> {
@@ -373,37 +397,52 @@ private fun ObsidianDialer(
 }
 
 @Composable
-private fun DialpadContent(number: String, onNumber: (String) -> Unit, onCall: (String) -> Unit) {
+private fun DialpadContent(
+    number: String,
+    suggestions: List<PhoneContact>,
+    onNumber: (String) -> Unit,
+    onSuggestionSelected: (String) -> Unit,
+    onCall: (String) -> Unit
+) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val keypadWidth = minOf(maxWidth, 336.dp)
-        val keyDiameter = ((keypadWidth - 48.dp) / 3).coerceAtLeast(72.dp)
         val compact = maxHeight < 680.dp
-        Column(
-            Modifier.fillMaxSize().padding(bottom = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Bottom
-        ) {
-            Spacer(Modifier.weight(1f))
-            Row(
-                Modifier.width(keypadWidth).height(54.dp).padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Text(
-                        number,
-                        color = MainText,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Light,
-                        letterSpacing = 2.sp,
-                        maxLines = 1
-                    )
+        val reservedHeight = if (suggestions.isEmpty()) 220.dp else 340.dp
+        val verticalKeySize = ((maxHeight - reservedHeight) / 4).coerceIn(62.dp, 96.dp)
+        val keyDiameter = minOf(((keypadWidth - 48.dp) / 3).coerceAtLeast(62.dp), verticalKeySize)
+        Column(Modifier.fillMaxSize().padding(bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+            Row(Modifier.width(keypadWidth).height(54.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                    Text(number, color = MainText, fontSize = 30.sp, fontWeight = FontWeight.Light, letterSpacing = 2.sp, maxLines = 1)
                 }
                 if (number.isNotEmpty()) {
-                    Box(
-                        Modifier.size(38.dp).clickable { onNumber(number.dropLast(1)) },
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).clickable { onNumber(number.dropLast(1)) }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Backspace, contentDescription = "Delete", tint = MutedText)
+                    }
+                }
+            }
+            if (suggestions.isNotEmpty()) {
+                Column(Modifier.width(keypadWidth).padding(bottom = 8.dp)) {
+                    Text("MATCHING NUMBERS", color = MutedText, fontSize = 9.sp, letterSpacing = 1.6.sp, modifier = Modifier.padding(start = 8.dp, bottom = 3.dp))
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 104.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        items(suggestions, key = { "${it.id}-${it.number}" }) { contact ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                                    .clickable { onSuggestionSelected(contact.number) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.055f)), contentAlignment = Alignment.Center) {
+                                    Text(contact.name.take(1).uppercase(), color = Gold, fontSize = 12.sp)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(contact.name, color = MainText, fontSize = 12.sp, maxLines = 1)
+                                    Text(contact.number, color = MutedText, fontSize = 10.sp, maxLines = 1)
+                                }
+                                Icon(Icons.Default.Call, contentDescription = "Select number", tint = Gold.copy(alpha = 0.8f), modifier = Modifier.size(15.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -413,37 +452,26 @@ private fun DialpadContent(number: String, onNumber: (String) -> Unit, onCall: (
                 listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ")
             )
             keys.forEach { row ->
-                Row(
-                    Modifier.width(keypadWidth),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)
-                ) {
-                    row.forEach { (digit, letters) ->
-                        DialKey(digit, letters, keyDiameter) { onNumber(number + digit) }
-                    }
+                Row(Modifier.width(keypadWidth), horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)) {
+                    row.forEach { (digit, letters) -> DialKey(digit, letters, keyDiameter) { onNumber(number + digit) } }
                 }
-                Spacer(Modifier.height(if (compact) 7.dp else 11.dp))
+                Spacer(Modifier.height(if (compact) 5.dp else 8.dp))
             }
-            Row(
-                Modifier.width(keypadWidth),
-                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)
-            ) {
+            Row(Modifier.width(keypadWidth), horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)) {
                 DialKey("*", "", keyDiameter) { onNumber(number + "*") }
                 DialKey("0", "+", keyDiameter) { onNumber(number + "0") }
                 DialKey("#", "", keyDiameter) { onNumber(number + "#") }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(11.dp))
             Box(Modifier.width(keypadWidth), contentAlignment = Alignment.Center) {
                 Box(
-                    Modifier.size(76.dp).clip(CircleShape).background(CallGreen)
+                    Modifier.size(68.dp).clip(CircleShape)
+                        .background(Brush.verticalGradient(listOf(Color(0xFF78D18D), CallGreen, Color(0xFF348D50))))
+                        .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
                         .clickable { onCall(number) },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Default.Call,
-                        contentDescription = "Call",
-                        tint = Color(0xFF090A0E),
-                        modifier = Modifier.size(26.dp)
-                    )
+                    Icon(Icons.Default.Call, contentDescription = "Call", tint = Color(0xFF090A0E), modifier = Modifier.size(24.dp))
                 }
             }
         }
@@ -615,11 +643,10 @@ private fun ContactRow(name: String, detail: String, onClick: () -> Unit, favori
 @Composable
 private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(74.dp)
-            .clip(RoundedCornerShape(50.dp))
-            .background(Color(0x9422232A))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50.dp))
-            .padding(7.dp)
+        Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(34.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xB52B2D35), Color(0xD916171D), Color(0xED0C0D12))))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.055f))), RoundedCornerShape(34.dp))
+            .padding(6.dp)
     ) {
         val slotWidth = maxWidth / 4
         val density = androidx.compose.ui.platform.LocalDensity.current
@@ -628,35 +655,26 @@ private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
         var isDragging by remember { mutableStateOf(false) }
         val lensPosition by androidx.compose.animation.core.animateFloatAsState(
             targetValue = if (isDragging) dragPosition else selected.toFloat(),
-            animationSpec = androidx.compose.animation.core.tween(340),
+            animationSpec = androidx.compose.animation.core.tween(420),
             label = "glass-lens-position"
         )
-        LaunchedEffect(selected) {
-            if (!isDragging) dragPosition = selected.toFloat()
-        }
+        LaunchedEffect(selected) { if (!isDragging) dragPosition = selected.toFloat() }
         Box(
-            Modifier.offset(x = slotWidth * lensPosition)
-                .width(slotWidth).fillMaxHeight()
-                .clip(RoundedCornerShape(40.dp))
-                .background(Color.White.copy(alpha = 0.14f))
-                .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(40.dp))
+            Modifier.offset(x = slotWidth * lensPosition).width(slotWidth).fillMaxHeight()
+                .padding(horizontal = 1.dp, vertical = 1.dp).clip(RoundedCornerShape(27.dp))
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color(0x35D4B46A), Color.White.copy(alpha = 0.055f))))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.07f))), RoundedCornerShape(27.dp))
                 .pointerInput(maxWidth, selected) {
                     detectDragGestures(
-                        onDragStart = {
-                            isDragging = true
-                            dragPosition = selected.toFloat()
-                        },
-                        onDragEnd = {
-                            onSelect(dragPosition.roundToInt().coerceIn(0, 3))
-                            isDragging = false
-                        },
-                        onDragCancel = { isDragging = false }
-                    ) { change, amount ->
-                        change.consume()
-                        dragPosition = (dragPosition + amount.x / slotPx).coerceIn(0f, 3f)
-                    }
+                        onDragStart = { isDragging = true; dragPosition = selected.toFloat() },
+                        onDragEnd = { onSelect(dragPosition.roundToInt().coerceIn(0, 3)); isDragging = false },
+                        onDragCancel = { isDragging = false },
+                        onDrag = { change, amount -> change.consume(); dragPosition = (dragPosition + amount.x / slotPx).coerceIn(0f, 3f) }
+                    )
                 }
-        )
+        ) {
+            Box(Modifier.fillMaxWidth(0.62f).height(1.dp).align(Alignment.TopCenter).background(Color.White.copy(alpha = 0.30f), RoundedCornerShape(50)))
+        }
         val tabs = listOf(
             Icons.Default.Dialpad to "Dialpad",
             Icons.Default.AccessTime to "Recents",
@@ -666,18 +684,13 @@ private fun BottomNavigation(selected: Int, onSelect: (Int) -> Unit) {
         Row(Modifier.fillMaxSize()) {
             tabs.forEachIndexed { index, tab ->
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(40.dp))
-                        .clickable { onSelect(index) },
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(27.dp)).clickable { onSelect(index) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(tab.first, contentDescription = tab.second,
-                        tint = if (selected == index) MainText else MutedText,
-                        modifier = Modifier.size(20.dp))
+                    Icon(tab.first, contentDescription = tab.second, tint = if (selected == index) MainText else MutedText, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.height(4.dp))
-                    Text(tab.second,
-                        color = if (selected == index) MainText else MutedText,
-                        fontSize = 10.sp)
+                    Text(tab.second, color = if (selected == index) MainText else MutedText, fontSize = 10.sp)
                 }
             }
         }
