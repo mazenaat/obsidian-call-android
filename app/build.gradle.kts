@@ -9,11 +9,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.obsidian.call"
+        applicationId = "com.obsidian.call.native"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0-native"
+        versionCode = 4
+        versionName = "0.3.1-native-moto"
     }
 
     buildFeatures { compose = true }
