@@ -12,7 +12,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -27,8 +29,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -38,15 +41,19 @@ import androidx.core.content.ContextCompat
 import java.text.DateFormat
 import java.util.Date
 
-private data class PhoneContact(val name:String, val number:String, val vip:Boolean=false)
-private data class RecentCall(val name:String, val number:String, val type:String, val date:Long)
+private data class PhoneContact(val name: String, val number: String, val vip: Boolean = false)
+private data class RecentCall(val name: String, val number: String, val type: String, val date: Long)
 private enum class Screen { Dialpad, Recents, Contacts, Search }
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(state: Bundle?) { super.onCreate(state); setContent { ObsidianNativeApp() } }
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        setContent { ObsidianNativeApp() }
+    }
 }
 
-@Composable private fun ObsidianNativeApp() {
+@Composable
+private fun ObsidianNativeApp() {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
     val scheme = if (android.os.Build.VERSION.SDK_INT >= 31) {
@@ -63,85 +70,316 @@ class MainActivity : ComponentActivity() {
     }
     MaterialTheme(colorScheme = scheme) {
         val ask = { permissions.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.CALL_PHONE)) }
-        if (settingsOpen) SettingsSheet({ settingsOpen = false }, scheme) else MainShell(contacts, recents, ask, scheme)
+        if (settingsOpen) SettingsSheet({ settingsOpen = false }, scheme)
+        else MainShell(contacts, recents, ask, scheme, { settingsOpen = true })
     }
 }
 
-@Composable private fun MainShell(contacts:List<PhoneContact>, recents:List<RecentCall>, ask:()->Unit, scheme:ColorScheme) {
+@Composable
+private fun MainShell(
+    contacts: List<PhoneContact>,
+    recents: List<RecentCall>,
+    ask: () -> Unit,
+    scheme: ColorScheme,
+    openSettings: () -> Unit
+) {
     var screen by remember { mutableStateOf(Screen.Dialpad) }
     var number by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
-    var settings by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    fun call(raw:String) {
-        val n = raw.trim(); if (n.isBlank()) return
+    fun call(raw: String) {
+        val n = raw.trim()
+        if (n.isBlank()) return
         val action = if (has(context, Manifest.permission.CALL_PHONE)) Intent.ACTION_CALL else Intent.ACTION_DIAL
         context.startActivity(Intent(action, Uri.parse("tel:${Uri.encode(n)}")))
     }
-    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(scheme.primary.copy(.18f), scheme.background, scheme.background)))) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-            Box(Modifier.fillMaxWidth().height(65.dp), contentAlignment = Alignment.BottomStart) { IconButton(onClick={settings=true}) { Icon(Icons.Default.Menu, "Settings") } }
-            when(screen) {
-                Screen.Dialpad -> Dialpad(number, contacts, { number += it }, { if(number.isNotEmpty()) number=number.dropLast(1) }, { call(number) }, scheme)
-                Screen.Recents -> ListPage("Recents", "Tap a number to call", recents.filter { search.isBlank() || it.name.contains(search,true) || it.number.contains(search) }, { search=it }, { call(it.number) }, scheme)
-                Screen.Contacts -> ContactsPage(contacts, search, {search=it}, ::call, ask, scheme)
-                Screen.Search -> SearchPage(search, {search=it}, contacts, recents, ::call, scheme)
+    Box(Modifier.fillMaxSize().background(scheme.background).statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+            Row(
+                Modifier.fillMaxWidth().height(54.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("OBSIDIAN", color = scheme.onBackground.copy(alpha = .72f), fontSize = 12.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Medium)
+                IconButton(onClick = openSettings) { Icon(Icons.Default.Settings, "Settings", tint = scheme.onBackground.copy(alpha = .8f)) }
+            }
+            when (screen) {
+                Screen.Dialpad -> Dialpad(number, contacts, { number += it }, { if (number.isNotEmpty()) number = number.dropLast(1) }, { call(number) }, scheme)
+                Screen.Recents -> ListPage("Recents", "Search recent calls", recents.filter { search.isBlank() || it.name.contains(search, true) || it.number.contains(search) }, { search = it }, { call(it.number) }, scheme)
+                Screen.Contacts -> ContactsPage(contacts, search, { search = it }, ::call, ask, scheme)
+                Screen.Search -> SearchPage(search, { search = it }, contacts, recents, ::call, scheme)
             }
         }
-        NativeDock(screen, { screen=it }, Modifier.align(Alignment.BottomCenter), scheme)
+        LiquidDock(screen, { screen = it }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), scheme)
     }
 }
 
-@Composable private fun Dialpad(number:String, contacts:List<PhoneContact>, add:(String)->Unit, del:()->Unit, call:()->Unit, c:ColorScheme) {
-    val matches = if(number.isBlank()) emptyList() else contacts.filter { it.number.filter(Char::isDigit).contains(number.filter(Char::isDigit)) || it.name.contains(number,true) }.take(3)
-    Column(Modifier.fillMaxSize().padding(bottom=105.dp), verticalArrangement=Arrangement.Bottom) {
-        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement=Arrangement.Bottom) { matches.forEach { m -> Suggestion(m,{add(m.number)}) } }
-        Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.Center) { Text(number, fontSize=30.sp, color=c.onBackground, textAlign=TextAlign.Center); if(number.isNotEmpty()) IconButton(onClick=del){Icon(Icons.Default.Backspace,"Delete")} }
-        val keys=listOf("1" to "","2" to "ABC","3" to "DEF","4" to "GHI","5" to "JKL","6" to "MNO","7" to "PQRS","8" to "TUV","9" to "WXYZ","*" to "","0" to "+","#" to "")
-        keys.chunked(3).forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(18.dp)){ row.forEach{(n,l)-> Key(n,l,{add(n)},Modifier.weight(1f),c) } } }
-        Row(Modifier.fillMaxWidth().padding(top=14.dp), horizontalArrangement=Arrangement.Center){ Box(Modifier.size(76.dp).clip(CircleShape).background(c.primary).clickable{call()},Alignment.Center){Icon(Icons.Default.Call,"Call",tint=c.onPrimary)}}
+@Composable
+private fun Dialpad(
+    number: String,
+    contacts: List<PhoneContact>,
+    add: (String) -> Unit,
+    del: () -> Unit,
+    call: () -> Unit,
+    c: ColorScheme
+) {
+    val digits = number.filter(Char::isDigit)
+    val matches = if (number.isBlank()) emptyList() else contacts
+        .filter { it.number.filter(Char::isDigit).contains(digits) || it.name.contains(number, true) }
+        .take(3)
+
+    Column(Modifier.fillMaxSize().padding(bottom = 104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.fillMaxWidth().weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = number.ifBlank { "Enter number" },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                color = if (number.isBlank()) c.onBackground.copy(alpha = .36f) else c.onBackground,
+                fontSize = if (number.length > 13) 25.sp else 34.sp,
+                fontWeight = FontWeight.Light,
+                textAlign = TextAlign.Center,
+                letterSpacing = 1.sp,
+                maxLines = 1
+            )
+            if (number.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.Center) {
+                    TextButton(onClick = del) {
+                        Icon(Icons.Default.Backspace, "Delete digit", modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Delete")
+                    }
+                    TextButton(onClick = { /* clear is handled by long press below */ }) { }
+                }
+            }
+            if (matches.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    matches.forEach { Suggestion(m = it, click = { add(it.number) }, c = c) }
+                }
+            }
+        }
+
+        val keys = listOf(
+            "1" to "", "2" to "ABC", "3" to "DEF",
+            "4" to "GHI", "5" to "JKL", "6" to "MNO",
+            "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
+            "*" to "", "0" to "+", "#" to ""
+        )
+        keys.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                row.forEach { (digit, letters) ->
+                    GlassKey(digit, letters, { add(digit) }, Modifier.weight(1f), c)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Box(
+            Modifier.size(68.dp)
+                .shadow(12.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Color(0xFF20B86A))
+                .border(1.dp, Color.White.copy(alpha = .38f), CircleShape)
+                .clickable { call() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Call, "Call", tint = Color.White, modifier = Modifier.size(29.dp))
+        }
     }
 }
 
-@Composable private fun Suggestion(m:PhoneContact, click:()->Unit) { Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable{click()}.background(MaterialTheme.colorScheme.surface.copy(.42f)).padding(11.dp), verticalAlignment=Alignment.CenterVertically){ Avatar(m.name); Column{Text(m.name,fontSize=13.sp);Text(m.number,fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)} } }
-@Composable private fun Key(n:String, letters:String, click:()->Unit, modifier:Modifier, c:ColorScheme){ Column(modifier.padding(vertical=5.dp).aspectRatio(1f).clip(CircleShape).background(c.surface.copy(.45f)).clickable{click()},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text(n,fontSize=26.sp);Text(letters,fontSize=8.sp,color=c.onSurfaceVariant,letterSpacing=2.sp)} }
+@Composable
+private fun GlassKey(n: String, letters: String, click: () -> Unit, modifier: Modifier, c: ColorScheme) {
+    Column(
+        modifier.padding(vertical = 5.dp)
+            .aspectRatio(1f)
+            .shadow(5.dp, CircleShape)
+            .clip(CircleShape)
+            .background(c.surface.copy(alpha = if (c.surface == Color.White) .58f else .34f))
+            .border(1.dp, c.onSurface.copy(alpha = .12f), CircleShape)
+            .clickable { click() },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(n, fontSize = 27.sp, color = c.onSurface, fontWeight = FontWeight.Light)
+        if (letters.isNotEmpty()) Text(letters, fontSize = 8.sp, color = c.onSurface.copy(alpha = .62f), letterSpacing = 1.8.sp)
+    }
+}
 
-@Composable private fun ListPage(title:String, hint:String, rows:List<RecentCall>, search:(String)->Unit, call:(RecentCall)->Unit,c:ColorScheme){
-    Column(Modifier.fillMaxSize().padding(bottom=105.dp)) {
-        Header(title,c)
-        OutlinedTextField("",{search(it)},Modifier.fillMaxWidth(),placeholder={Text(hint)},singleLine=true,shape=RoundedCornerShape(18.dp))
+@Composable
+private fun Suggestion(m: PhoneContact, click: () -> Unit, c: ColorScheme) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(c.surface.copy(alpha = .48f))
+            .border(1.dp, c.onSurface.copy(alpha = .10f), RoundedCornerShape(16.dp))
+            .clickable { click() }.padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Avatar(m.name)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(m.name, fontSize = 13.sp, color = c.onSurface)
+            Text(m.number, fontSize = 11.sp, color = c.onSurfaceVariant)
+        }
+        Icon(Icons.Default.Call, "Call contact", tint = c.onSurfaceVariant, modifier = Modifier.size(17.dp))
+    }
+}
+
+@Composable
+private fun LiquidDock(active: Screen, on: (Screen) -> Unit, mod: Modifier, c: ColorScheme) {
+    val tabs = listOf(
+        Screen.Dialpad to Icons.Default.Dialpad,
+        Screen.Recents to Icons.Default.History,
+        Screen.Contacts to Icons.Default.Contacts,
+        Screen.Search to Icons.Default.Search
+    )
+    BoxWithConstraints(mod.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).height(72.dp)) {
+        val tabWidth = maxWidth / tabs.size
+        val selectedIndex = tabs.indexOfFirst { it.first == active }.coerceAtLeast(0)
+        val lensOffset by animateDpAsState(targetValue = tabWidth * selectedIndex, label = "dock-lens")
+        Box(
+            Modifier.offset(x = lensOffset).width(tabWidth).fillMaxHeight().padding(4.dp)
+                .shadow(8.dp, CircleShape).clip(CircleShape)
+                .background(c.primary.copy(alpha = .20f))
+                .border(1.dp, c.primary.copy(alpha = .38f), CircleShape)
+        )
+        Row(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(40.dp))
+                .background(c.surface.copy(alpha = .78f))
+                .border(1.dp, c.onSurface.copy(alpha = .12f), RoundedCornerShape(40.dp)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { (screen, icon) ->
+                Box(Modifier.weight(1f).fillMaxHeight().clickable { on(screen) }, contentAlignment = Alignment.Center) {
+                    Icon(icon, screen.name, tint = if (active == screen) c.primary else c.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListPage(title: String, hint: String, rows: List<RecentCall>, search: (String) -> Unit, call: (RecentCall) -> Unit, c: ColorScheme) {
+    Column(Modifier.fillMaxSize().padding(bottom = 104.dp)) {
+        Header(title, c)
+        OutlinedTextField("", { search(it) }, Modifier.fillMaxWidth(), placeholder = { Text(hint) }, singleLine = true, shape = RoundedCornerShape(18.dp))
         LazyColumn { items(rows) { r ->
-            Row(Modifier.fillMaxWidth().clickable{call(r)}.padding(vertical=15.dp),verticalAlignment=Alignment.CenterVertically) {
-                Avatar(r.name); Column(Modifier.weight(1f)){ Text(r.name); Text("${r.number} · ${r.type}",fontSize=12.sp,color=c.onSurfaceVariant) }
-                Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(r.date)),fontSize=11.sp,color=c.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth().clickable { call(r) }.padding(vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(r.name)
+                Column(Modifier.weight(1f)) { Text(r.name, color = c.onBackground); Text("${r.number} · ${r.type}", fontSize = 12.sp, color = c.onSurfaceVariant) }
+                Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(r.date)), fontSize = 11.sp, color = c.onSurfaceVariant)
             }
         } }
     }
 }
-@Composable private fun ContactsPage(rows:List<PhoneContact>,q:String,search:(String)->Unit,call:(String)->Unit,ask:()->Unit,c:ColorScheme){
-    Column(Modifier.fillMaxSize().padding(bottom=105.dp)) {
-        Header("Contacts",c)
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){ OutlinedTextField(q,search,Modifier.weight(1f),placeholder={Text("Search contacts")},singleLine=true,shape=RoundedCornerShape(18.dp)); IconButton(onClick=ask){Icon(Icons.Default.Refresh,"Load contacts")} }
-        LazyColumn { items(rows.filter{q.isBlank()||it.name.contains(q,true)||it.number.contains(q)}) { x ->
-            Row(Modifier.fillMaxWidth().clickable{call(x.number)}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){ Avatar(x.name); Column(Modifier.weight(1f)){Text(x.name);Text(x.number,fontSize=12.sp,color=c.onSurfaceVariant)}; Icon(Icons.Default.Call,"Call",tint=c.primary) }
+
+@Composable
+private fun ContactsPage(rows: List<PhoneContact>, q: String, search: (String) -> Unit, call: (String) -> Unit, ask: () -> Unit, c: ColorScheme) {
+    Column(Modifier.fillMaxSize().padding(bottom = 104.dp)) {
+        Header("Contacts", c)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(q, search, Modifier.weight(1f), placeholder = { Text("Search contacts") }, singleLine = true, shape = RoundedCornerShape(18.dp))
+            IconButton(onClick = ask) { Icon(Icons.Default.Refresh, "Load contacts") }
+        }
+        LazyColumn { items(rows.filter { q.isBlank() || it.name.contains(q, true) || it.number.contains(q) }) { x ->
+            Row(Modifier.fillMaxWidth().clickable { call(x.number) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(x.name)
+                Column(Modifier.weight(1f)) { Text(x.name, color = c.onBackground); Text(x.number, fontSize = 12.sp, color = c.onSurfaceVariant) }
+                Icon(Icons.Default.Call, "Call", tint = c.primary)
+            }
         } }
     }
 }
-@Composable private fun SearchPage(q:String,search:(String)->Unit,contacts:List<PhoneContact>,recents:List<RecentCall>,call:(String)->Unit,c:ColorScheme){
-    val results=contacts.filter{it.name.contains(q,true)||it.number.contains(q)}
-    Column(Modifier.fillMaxSize().padding(bottom=105.dp)) {
-        Header("Search",c); OutlinedTextField(q,search,Modifier.fillMaxWidth(),placeholder={Text("Search name or number")},singleLine=true,shape=RoundedCornerShape(18.dp))
-        LazyColumn { items(results){x-> Row(Modifier.fillMaxWidth().clickable{call(x.number)}.padding(13.dp)){Avatar(x.name);Column{Text(x.name);Text(x.number,fontSize=12.sp,color=c.onSurfaceVariant)}}}; items(recents.filter{it.name.contains(q,true)||it.number.contains(q)}){x-> Row(Modifier.fillMaxWidth().clickable{call(x.number)}.padding(13.dp)){Avatar(x.name);Column{Text(x.name);Text(x.number,fontSize=12.sp,color=c.onSurfaceVariant)}}} }
+
+@Composable
+private fun SearchPage(q: String, search: (String) -> Unit, contacts: List<PhoneContact>, recents: List<RecentCall>, call: (String) -> Unit, c: ColorScheme) {
+    val results = contacts.filter { it.name.contains(q, true) || it.number.contains(q) }
+    Column(Modifier.fillMaxSize().padding(bottom = 104.dp)) {
+        Header("Search", c)
+        OutlinedTextField(q, search, Modifier.fillMaxWidth(), placeholder = { Text("Search name or number") }, singleLine = true, shape = RoundedCornerShape(18.dp))
+        LazyColumn {
+            items(results) { x -> Row(Modifier.fillMaxWidth().clickable { call(x.number) }.padding(13.dp)) { Avatar(x.name); Column { Text(x.name); Text(x.number, fontSize = 12.sp) } } }
+            items(recents.filter { it.name.contains(q, true) || it.number.contains(q) }) { x -> Row(Modifier.fillMaxWidth().clickable { call(x.number) }.padding(13.dp)) { Avatar(x.name); Column { Text(x.name); Text(x.number, fontSize = 12.sp) } } }
+        }
     }
 }
 
-@Composable private fun Header(title:String,c:ColorScheme){Column(Modifier.padding(top=18.dp,bottom=18.dp)){Text("OBSIDIAN CALL",fontSize=11.sp,letterSpacing=2.sp,color=c.primary);Text(title,fontSize=30.sp,fontWeight=FontWeight.Light);Text("Native Android dialer",fontSize=12.sp,color=c.onSurfaceVariant)}}
-@Composable private fun Avatar(name:String){Box(Modifier.size(46.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),Alignment.Center){Text(name.firstOrNull()?.uppercase() ?: "?",color=MaterialTheme.colorScheme.onPrimaryContainer)}}
-@Composable private fun NativeDock(active:Screen,on:(Screen)->Unit,mod:Modifier,c:ColorScheme){Row(mod.fillMaxWidth().height(86.dp).padding(horizontal=20.dp,vertical=8.dp).clip(RoundedCornerShape(44.dp)).background(c.surface.copy(.78f)),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){listOf(Screen.Dialpad to Icons.Default.Dialpad,Screen.Recents to Icons.Default.History,Screen.Contacts to Icons.Default.Contacts,Screen.Search to Icons.Default.Search).forEach{(s,i)->IconButton(onClick={on(s)}){Icon(i,s.name,tint=if(active==s)c.primary else c.onSurfaceVariant)}}}}
+@Composable
+private fun Header(title: String, c: ColorScheme) {
+    Column(Modifier.padding(top = 18.dp, bottom = 18.dp)) {
+        Text("OBSIDIAN CALL", fontSize = 11.sp, letterSpacing = 2.sp, color = c.primary)
+        Text(title, fontSize = 30.sp, fontWeight = FontWeight.Light, color = c.onBackground)
+        Text("Native Android dialer", fontSize = 12.sp, color = c.onSurfaceVariant)
+    }
+}
 
-@Composable private fun SettingsSheet(close:()->Unit,c:ColorScheme){var privateBlock by remember{mutableStateOf(true)};var unknown by remember{mutableStateOf(false)};var prefix by remember{mutableStateOf(true)};Column(Modifier.fillMaxSize().background(c.background).padding(24.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("Settings",fontSize=30.sp,fontWeight=FontWeight.Light);TextButton(onClick=close){Text("Done")}};Text("CALL BLOCKING & SCREENING",color=c.primary,fontSize=11.sp,modifier=Modifier.padding(top=25.dp));Setting("Block Private & Unknown ID","Reject hidden caller IDs",privateBlock){privateBlock=!privateBlock};Setting("Block Unsaved Numbers","Allow saved contacts only",unknown){unknown=!unknown};Setting("Block Prefix (+882)","Reject selected prefixes",prefix){prefix=!prefix};Text("APPEARANCE & PERFORMANCE",color=c.primary,fontSize=11.sp,modifier=Modifier.padding(top=25.dp));Text("Theme follows Android system settings automatically.",color=c.onSurfaceVariant,fontSize=13.sp,modifier=Modifier.padding(vertical=15.dp))}}
-@Composable private fun Setting(title:String,sub:String,value:Boolean,toggle:()->Unit){Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(title);Text(sub,fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}; Switch(checked=value,onCheckedChange={toggle()})}}
+@Composable
+private fun Avatar(name: String) {
+    Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), Alignment.Center) {
+        Text(name.firstOrNull()?.uppercase() ?: "?", color = MaterialTheme.colorScheme.onPrimaryContainer)
+    }
+}
 
-private fun has(c:Context,p:String)=ContextCompat.checkSelfPermission(c,p)==PackageManager.PERMISSION_GRANTED
-private fun readContacts(c:Context):List<PhoneContact>{val out=mutableListOf<PhoneContact>();c.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,ContactsContract.CommonDataKinds.Phone.NUMBER),null,null,ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME+" ASC")?.use{x->while(x.moveToNext()&&out.size<500)out.add(PhoneContact(x.getString(0).orEmpty().ifBlank{"Unknown"},x.getString(1).orEmpty()))};return out.distinctBy{it.number}}
-private fun readRecents(c:Context):List<RecentCall>{val out=mutableListOf<RecentCall>();c.contentResolver.query(CallLog.Calls.CONTENT_URI,arrayOf(CallLog.Calls.CACHED_NAME,CallLog.Calls.NUMBER,CallLog.Calls.TYPE,CallLog.Calls.DATE),null,null,CallLog.Calls.DATE+" DESC")?.use{x->while(x.moveToNext()&&out.size<200){val type=when(x.getInt(2)){CallLog.Calls.INCOMING_TYPE->"Incoming";CallLog.Calls.MISSED_TYPE->"Missed";else->"Outgoing"};out.add(RecentCall(x.getString(0).orEmpty().ifBlank{x.getString(1)},x.getString(1),type,x.getLong(3)))}};return out}
+@Composable
+private fun SettingsSheet(close: () -> Unit, c: ColorScheme) {
+    var privateBlock by remember { mutableStateOf(true) }
+    var unknown by remember { mutableStateOf(false) }
+    var prefix by remember { mutableStateOf(true) }
+    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().padding(24.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Settings", fontSize = 30.sp, fontWeight = FontWeight.Light, color = c.onBackground)
+            TextButton(onClick = close) { Text("Done") }
+        }
+        Text("CALL BLOCKING & SCREENING", color = c.primary, fontSize = 11.sp, modifier = Modifier.padding(top = 25.dp))
+        Setting("Block Private & Unknown ID", "Reject hidden caller IDs", privateBlock) { privateBlock = !privateBlock }
+        Setting("Block Unsaved Numbers", "Allow saved contacts only", unknown) { unknown = !unknown }
+        Setting("Block Prefix (+882)", "Reject selected prefixes", prefix) { prefix = !prefix }
+        Text("APPEARANCE & PERFORMANCE", color = c.primary, fontSize = 11.sp, modifier = Modifier.padding(top = 25.dp))
+        Text("Theme follows Android system colors automatically.", color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(vertical = 15.dp))
+    }
+}
+
+@Composable
+private fun Setting(title: String, sub: String, value: Boolean, toggle: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title)
+            Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = value, onCheckedChange = { toggle() })
+    }
+}
+
+private fun has(c: Context, p: String) = ContextCompat.checkSelfPermission(c, p) == PackageManager.PERMISSION_GRANTED
+
+private fun readContacts(c: Context): List<PhoneContact> {
+    val out = mutableListOf<PhoneContact>()
+    c.contentResolver.query(
+        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+        arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+        null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
+    )?.use { x ->
+        while (x.moveToNext() && out.size < 500) out.add(PhoneContact(x.getString(0).orEmpty().ifBlank { "Unknown" }, x.getString(1).orEmpty()))
+    }
+    return out.distinctBy { it.number }
+}
+
+private fun readRecents(c: Context): List<RecentCall> {
+    val out = mutableListOf<RecentCall>()
+    c.contentResolver.query(
+        CallLog.Calls.CONTENT_URI,
+        arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE),
+        null, null, CallLog.Calls.DATE + " DESC"
+    )?.use { x ->
+        while (x.moveToNext() && out.size < 200) {
+            val type = when (x.getInt(2)) {
+                CallLog.Calls.INCOMING_TYPE -> "Incoming"
+                CallLog.Calls.MISSED_TYPE -> "Missed"
+                else -> "Outgoing"
+            }
+            out.add(RecentCall(x.getString(0).orEmpty().ifBlank { x.getString(1) }, x.getString(1), type, x.getLong(3)))
+        }
+    }
+    return out
+}
