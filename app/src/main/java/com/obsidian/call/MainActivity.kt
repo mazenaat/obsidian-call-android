@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,9 +27,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -134,23 +138,36 @@ private fun Dialpad(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = number.ifBlank { "Enter number" },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                color = if (number.isBlank()) c.onBackground.copy(alpha = .36f) else c.onBackground,
-                fontSize = if (number.length > 13) 25.sp else 34.sp,
-                fontWeight = FontWeight.Light,
-                textAlign = TextAlign.Center,
-                letterSpacing = 1.sp,
-                maxLines = 1
-            )
-            if (number.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.Center) {
-                    TextButton(onClick = del) {
-                        Icon(Icons.Default.Backspace, "Delete digit", modifier = Modifier.size(19.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Delete")
+            Row(
+                Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    if (number.isNotEmpty()) {
+                        Text(
+                            text = number,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            color = c.onBackground,
+                            fontSize = if (number.length > 13) 25.sp else 34.sp,
+                            fontWeight = FontWeight.Light,
+                            textAlign = TextAlign.Center,
+                            letterSpacing = 1.sp,
+                            maxLines = 1
+                        )
                     }
+                }
+                if (number.isNotEmpty()) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape)
+                            .background(c.surface.copy(alpha = .72f))
+                            .border(1.dp, c.onSurface.copy(alpha = .16f), CircleShape)
+                            .clickable { del() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Backspace, "Delete digit", tint = c.onSurface, modifier = Modifier.size(18.dp))
+                    }
+                } else {
+                    Spacer(Modifier.size(40.dp))
                 }
             }
             if (matches.isNotEmpty()) {
@@ -167,15 +184,15 @@ private fun Dialpad(
             "*" to "", "0" to "+", "#" to ""
         )
         keys.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (digit, letters) ->
                     GlassKey(digit, letters, { add(digit) }, Modifier.weight(1f), c)
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Box(
-            Modifier.size(68.dp)
+            Modifier.size(78.dp)
                 .shadow(12.dp, CircleShape)
                 .clip(CircleShape)
                 .background(Color(0xFF20B86A))
@@ -190,19 +207,23 @@ private fun Dialpad(
 
 @Composable
 private fun GlassKey(n: String, letters: String, click: () -> Unit, modifier: Modifier, c: ColorScheme) {
-    Column(
-        modifier.padding(vertical = 5.dp)
-            .aspectRatio(1f)
-            .shadow(5.dp, CircleShape)
-            .clip(CircleShape)
-            .background(c.surface.copy(alpha = if (c.surface == Color.White) .58f else .34f))
-            .border(1.dp, c.onSurface.copy(alpha = .12f), CircleShape)
-            .clickable { click() },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(n, fontSize = 27.sp, color = c.onSurface, fontWeight = FontWeight.Light)
-        if (letters.isNotEmpty()) Text(letters, fontSize = 8.sp, color = c.onSurface.copy(alpha = .62f), letterSpacing = 1.8.sp)
+    Box(modifier.height(76.dp), contentAlignment = Alignment.Center) {
+        val interaction = remember { MutableInteractionSource() }
+        val pressed by interaction.collectIsPressedAsState()
+        val scale by animateFloatAsState(if (pressed) .91f else 1f, label = "key-press")
+        Column(
+            Modifier.size(66.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                .shadow(if (pressed) 2.dp else 5.dp, CircleShape)
+                .clip(CircleShape)
+                .background(c.surface.copy(alpha = if (c.surface == Color.White) .58f else .34f))
+                .border(1.dp, c.onSurface.copy(alpha = if (pressed) .24f else .12f), CircleShape)
+                .clickable(interactionSource = interaction, indication = null) { click() },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(n, fontSize = 32.sp, color = c.onSurface, fontWeight = FontWeight.Light)
+            if (letters.isNotEmpty()) Text(letters, fontSize = 8.sp, color = c.onSurface.copy(alpha = .62f), letterSpacing = 1.8.sp)
+        }
     }
 }
 
@@ -236,22 +257,38 @@ private fun LiquidDock(active: Screen, on: (Screen) -> Unit, mod: Modifier, c: C
     BoxWithConstraints(mod.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).height(72.dp)) {
         val tabWidth = maxWidth / tabs.size
         val selectedIndex = tabs.indexOfFirst { it.first == active }.coerceAtLeast(0)
-        val lensOffset by animateDpAsState(targetValue = tabWidth * selectedIndex, label = "dock-lens")
-        Box(
-            Modifier.offset(x = lensOffset).width(tabWidth).fillMaxHeight().padding(4.dp)
-                .shadow(8.dp, CircleShape).clip(CircleShape)
-                .background(c.primary.copy(alpha = .20f))
-                .border(1.dp, c.primary.copy(alpha = .38f), CircleShape)
+        val lensWidth = tabWidth - 10.dp
+        val lensOffset by animateDpAsState(
+            targetValue = tabWidth * selectedIndex + 5.dp,
+            label = "dock-lens-position"
         )
-        Row(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(40.dp))
+        Box(
+            Modifier.fillMaxSize().clip(CircleShape)
                 .background(c.surface.copy(alpha = .78f))
-                .border(1.dp, c.onSurface.copy(alpha = .12f), RoundedCornerShape(40.dp)),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+                .border(1.dp, c.onSurface.copy(alpha = .14f), CircleShape)
+        )
+        Box(
+            Modifier.offset(x = lensOffset).width(lensWidth).fillMaxHeight().padding(vertical = 5.dp)
+                .shadow(7.dp, CircleShape).clip(CircleShape)
+                .background(c.primary.copy(alpha = .22f))
+                .border(1.dp, c.primary.copy(alpha = .48f), CircleShape)
+        )
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEach { (screen, icon) ->
-                Box(Modifier.weight(1f).fillMaxHeight().clickable { on(screen) }, contentAlignment = Alignment.Center) {
-                    Icon(icon, screen.name, tint = if (active == screen) c.primary else c.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val scale by animateFloatAsState(if (pressed) .82f else 1f, label = "dock-tab-press")
+                Box(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .clickable(interactionSource = interaction, indication = null) { on(screen) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        icon,
+                        screen.name,
+                        tint = if (active == screen) c.primary else c.onSurfaceVariant,
+                        modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.size(24.dp)
+                    )
                 }
             }
         }
