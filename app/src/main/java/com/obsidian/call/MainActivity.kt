@@ -151,7 +151,6 @@ private fun Dialpad(
                         Spacer(Modifier.width(6.dp))
                         Text("Delete")
                     }
-                    TextButton(onClick = { /* clear is handled by long press below */ }) { }
                 }
             }
             if (matches.isNotEmpty()) {
