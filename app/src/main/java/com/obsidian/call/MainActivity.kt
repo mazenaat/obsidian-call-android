@@ -46,6 +46,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -325,110 +326,115 @@ private fun MainShell(
             }
         }
 
-        // Dock and search occupy one anchored bottom slot. Swapping them never changes
-        // the parent anchor; IME insets are applied only after the TextField gains focus.
+        // One fixed bottom host owns both system insets. The dock and search pill
+        // share the same anchor, so opening search cannot vertically re-center it.
+        val showSearch = screen == Screen.Recents || screen == Screen.Contacts
+        val searchProgress by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (searchOpen && showSearch) 1f else 0f,
+            animationSpec = spring(dampingRatio = 0.84f, stiffness = 340f),
+            label = "bottom_search_expand"
+        )
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 18.dp)
-                .height(84.dp),
-            contentAlignment = Alignment.BottomCenter
+                .padding(horizontal = 18.dp, vertical = 8.dp)
+                .height(68.dp),
+            contentAlignment = Alignment.Center
         ) {
-            AnimatedVisibility(
-                visible = searchOpen,
+            LiquidDock(
+                active = screen,
+                onSelect = { selected ->
+                    screen = selected
+                    search = ""
+                    searchOpen = false
+                },
                 modifier = Modifier.fillMaxWidth(),
-                enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
-                    scaleIn(initialScale = .97f, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)),
-                exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-                    scaleOut(targetScale = .98f, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
+                hazeState = hazeState,
+                onSearch = {},
+                showSearch = false
+            )
+            // Keep the dock in place and animate only its visual layer.
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = (1f - searchProgress).coerceIn(0f, 1f)
+                    scaleX = 1f - searchProgress * 0.025f
+                    scaleY = 1f - searchProgress * 0.025f
+                }
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().height(84.dp)
-                        .hazeEffect(state = hazeState, style = HazeStyle(if (isDark) Color(0xFF242220).copy(alpha = .48f) else Color.White.copy(alpha = .22f), HazeTint(Color.White.copy(alpha = if (isDark) .12f else .34f)), 26.dp)),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-                    color = if (isDark) Color(0xFF262320).copy(alpha = .94f) else Color.White.copy(alpha = .86f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = if (isDark) .22f else .95f)),
-                    shadowElevation = 8.dp
-                ) {
-                    Row(
-                        Modifier.fillMaxSize().padding(start = 16.dp, end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                LiquidDock(
+                    active = screen,
+                    onSelect = { selected ->
+                        screen = selected
+                        search = ""
+                        searchOpen = false
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    hazeState = hazeState,
+                    onSearch = {},
+                    showSearch = false
+                )
+                if (showSearch) {
+                    Surface(
+                        onClick = { search = ""; searchOpen = true },
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 0.dp).size(56.dp)
+                            .graphicsLayer { alpha = 1f - searchProgress },
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = if (isDark) Color(0xFF262320) else Color(0xFFECE7DE),
+                        shadowElevation = 5.dp
                     ) {
-                        TextField(
-                            value = search,
-                            onValueChange = { search = it },
-                            modifier = Modifier.weight(1f).onFocusChanged { searchFocused = it.isFocused },
-                            placeholder = { Text("Search this page", color = if (isDark) Color(0xFFB8B0A5) else Color(0xFF6B655D)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Search),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedTextColor = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A),
-                                unfocusedTextColor = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A),
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Search, "Search", tint = Color(0xFFD4D4D4), modifier = Modifier.size(24.dp))
+                        }
+                    }
+                }
+            }
+            // The expanded pill overlays the dock at the same bottom coordinate.
+            Surface(
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxWidth().height(56.dp)
+                    .graphicsLayer {
+                        alpha = searchProgress
+                        scaleX = 0.16f + 0.84f * searchProgress
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
+                    },
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = if (isDark) Color(0xFF262320).copy(alpha = .97f) else Color(0xFFECE7DE).copy(alpha = .98f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = if (isDark) .16f else .7f)),
+                shadowElevation = 6.dp
+            ) {
+                Row(
+                    Modifier.fillMaxSize().padding(start = 16.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Search, "Search", tint = Color(0xFFD4D4D4), modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(10.dp))
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            color = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A),
+                            fontSize = 15.sp
+                        ),
+                        modifier = Modifier.weight(1f).graphicsLayer { alpha = ((searchProgress - .15f) / .85f).coerceIn(0f, 1f) },
+                        decorationBox = { inner ->
+                            if (search.isEmpty()) Text(
+                                if (screen == Screen.Recents) "Search call history..." else "Search contacts...",
+                                color = if (isDark) Color(0xFFB8B0A5) else Color(0xFF6B655D),
+                                maxLines = 1
                             )
-                        )
-                        IconButton(onClick = {
+                            inner()
+                        }
+                    )
+                    IconButton(
+                        onClick = {
                             keyboard?.hide()
                             searchFocused = false
                             search = ""
                             searchOpen = false
-                        }) { Icon(Icons.Default.Close, "Close search", tint = Color(0xFF6B655D)) }
-                    }
-                }
-            }
-            AnimatedVisibility(
-                visible = !searchOpen,
-                modifier = Modifier.fillMaxWidth(),
-                enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)),
-                exit = fadeOut(spring(stiffness = Spring.StiffnessMedium))
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().animateContentSize(
-                        spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
-                    ),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LiquidDock(
-                        active = screen,
-                        onSelect = { selected ->
-                            screen = selected
-                            search = ""
-                            searchOpen = false
                         },
-                        modifier = Modifier.weight(1f),
-                        hazeState = hazeState,
-                        onSearch = {
-                            search = ""
-                            searchOpen = true
-                        },
-                        showSearch = false
-                    )
-                    AnimatedVisibility(
-                        visible = screen == Screen.Recents || screen == Screen.Contacts,
-                        enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
-                            scaleIn(initialScale = 0.75f, animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)),
-                        exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-                            scaleOut(targetScale = 0.75f, animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
-                    ) {
-                        Surface(
-                            onClick = {
-                                search = ""
-                                searchOpen = true
-                            },
-                            modifier = Modifier.size(68.dp),
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            color = if (isDark) Color(0xFF262320) else Color(0xFFECE7DE),
-                            shadowElevation = 5.dp
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Search, "Search", tint = Color(0xFFD4AF37))
-                            }
-                        }
-                    }
+                        modifier = Modifier.size(36.dp)
+                    ) { Icon(Icons.Default.Close, "Close search", tint = Color(0xFFD4D4D4)) }
                 }
             }
         }
