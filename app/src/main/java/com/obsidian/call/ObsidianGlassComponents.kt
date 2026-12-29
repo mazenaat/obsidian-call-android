@@ -201,7 +201,7 @@ internal fun LiquidDock(
         val density = LocalDensity.current
         val tabWidthPx = with(density) { tabWidth.toPx() }
         val insetPx = with(density) { 5.dp.toPx() }
-        val maxOffsetPx = (with(density) { maxWidth.toPx() } - tabWidthPx - insetPx)
+        val maxOffsetPx = (with(density) { maxWidth.toPx() } - tabWidthPx + insetPx)
             .coerceAtLeast(insetPx)
         val targetOffsetPx = insetPx + tabWidthPx * selectedIndex
         val lensOffset = remember { Animatable(targetOffsetPx) }
