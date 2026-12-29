@@ -342,25 +342,13 @@ private fun MainShell(
                 .height(68.dp),
             contentAlignment = Alignment.Center
         ) {
-            LiquidDock(
-                active = screen,
-                onSelect = { selected ->
-                    screen = selected
-                    search = ""
-                    searchOpen = false
-                },
-                modifier = Modifier.fillMaxWidth(),
-                hazeState = hazeState,
-                onSearch = {},
-                showSearch = false
-            )
-            // Keep the dock in place and animate only its visual layer.
-            Box(
+            Row(
                 Modifier.fillMaxSize().graphicsLayer {
                     alpha = (1f - searchProgress).coerceIn(0f, 1f)
                     scaleX = 1f - searchProgress * 0.025f
                     scaleY = 1f - searchProgress * 0.025f
-                }
+                },
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 LiquidDock(
                     active = screen,
@@ -369,16 +357,16 @@ private fun MainShell(
                         search = ""
                         searchOpen = false
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     hazeState = hazeState,
                     onSearch = {},
                     showSearch = false
                 )
                 if (showSearch) {
+                    Spacer(Modifier.width(16.dp))
                     Surface(
                         onClick = { search = ""; searchOpen = true },
-                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 0.dp).size(56.dp)
-                            .graphicsLayer { alpha = 1f - searchProgress },
+                        modifier = Modifier.size(56.dp),
                         shape = androidx.compose.foundation.shape.CircleShape,
                         color = if (isDark) Color(0xFF262320) else Color(0xFFECE7DE),
                         shadowElevation = 5.dp
