@@ -402,26 +402,50 @@ private fun InlineCardActions(actions: List<Triple<String, androidx.compose.ui.g
 internal fun ContactsPage(
     contacts: List<PhoneContact>, search: String, onSearchChange: (String) -> Unit, hazeState: HazeState,
     askPermissions: () -> Unit, onCall: (String) -> Unit, onMessage: (String) -> Unit, onCopy: (String) -> Unit,
-    onEditContact: (PhoneContact) -> Unit, onDeleteContact: (PhoneContact) -> Unit, onBlock: (String) -> Unit
+    onEditContact: (PhoneContact) -> Unit, onDeleteContact: (PhoneContact) -> Unit,
+    blockedNumbers: Set<String>, onBlock: (String) -> Unit, onUnblock: (String) -> Unit
 ) {
     var editing by remember { mutableStateOf<PhoneContact?>(null) }
     var historyContact by remember { mutableStateOf<PhoneContact?>(null) }
     val filtered = remember(contacts, search) { contacts.filter { search.isBlank() || it.name.contains(search, true) || it.number.contains(search) } }
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Contacts", fontSize = 28.sp, color = obsidianPrimary())
+            Text("Contacts", fontSize = 34.sp, fontWeight = FontWeight.SemiBold, color = obsidianPrimary())
             if (contacts.isEmpty()) TextButton(onClick = askPermissions) { Text("Grant Access") }
         }
-        Spacer(Modifier.height(10.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(filtered, key = { it.id }) { contact ->
                 var menuOpen by remember { mutableStateOf(false) }
-                SwipeActionGlassCard(hazeState, { onCall(contact.number) }, { onMessage(contact.number) }, { editing = contact }, { menuOpen = true }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(contact.name); Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) { Text(contact.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = obsidianPrimary()); Text(contact.number, fontSize = 12.sp, color = obsidianSecondary()) }
+                val isBlocked = blockedNumbers.contains(contact.number)
+                SwipeActionGlassCard(hazeState, { onCall(contact.number) }, { onMessage(contact.number) }, { editing = contact }, { menuOpen = !menuOpen }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Avatar(contact.name)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(contact.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = obsidianPrimary())
+                                Text(contact.number, fontSize = 12.sp, color = obsidianSecondary())
+                            }
+                            if (isBlocked) Icon(Icons.Default.Block, "Blocked", tint = Color(0xFFE35B5B), modifier = Modifier.size(17.dp))
+                            IconButton(onClick = { menuOpen = !menuOpen }, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.MoreHoriz, "Actions", tint = obsidianSecondary())
+                            }
+                        }
+                        AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                            InlineCardActions(
+                                actions = listOf(
+                                    Triple("Call", Icons.Default.Call) { onCall(contact.number) },
+                                    Triple("Message", Icons.Default.Sms) { onMessage(contact.number) },
+                                    Triple("Edit", Icons.Default.Edit) { editing = contact },
+                                    Triple("Copy", Icons.Default.ContentCopy) { onCopy(contact.number) },
+                                    Triple(if (isBlocked) "Unblock" else "Block", if (isBlocked) Icons.Default.CheckCircle else Icons.Default.Block) { if (isBlocked) onUnblock(contact.number) else onBlock(contact.number) },
+                                    Triple("History", Icons.Default.History) { historyContact = contact },
+                                    Triple("Delete", Icons.Default.Delete) { onDeleteContact(contact) }
+                                )
+                            )
+                        }
                     }
-                    if (menuOpen) GlassContextMenu(contact.name, { menuOpen = false }, listOf("Delete" to { menuOpen = false; onDeleteContact(contact) }, "Copy Number" to { menuOpen = false; onCopy(contact.number) }, "Block" to { menuOpen = false; onBlock(contact.number) }, "History" to { menuOpen = false; historyContact = contact }))
                 }
             }
         }
@@ -433,7 +457,10 @@ internal fun ContactsPage(
             confirmButton = { TextButton({ onEditContact(current.copy(name = nameInput.trim(), number = numberInput.trim())); editing = null }) { Text("Save") } },
             dismissButton = { TextButton({ editing = null }) { Text("Cancel") } })
     }
-    historyContact?.let { c -> AlertDialog({ historyContact = null }, title = { Text(c.name) }, text = { Text("Number: ${c.number}") }, confirmButton = { TextButton({ historyContact = null }) { Text("Close") } }) }
+    historyContact?.let { contact ->
+        val history = remember(contact, contacts) { emptyList<RecentCall>() }
+        AlertDialog({ historyContact = null }, title = { Text(contact.name) }, text = { Text("Number: \${contact.number}") }, confirmButton = { TextButton({ historyContact = null }) { Text("Close") } })
+    }
 }
 
 @Composable
@@ -527,31 +554,96 @@ private fun GlassContextMenu(title: String, onDismiss: () -> Unit, actions: List
 }
 
 @Composable
-internal fun SettingsSheet(onClose: () -> Unit, themeMode: ThemeMode, onThemeModeChange: (ThemeMode) -> Unit) {
+internal fun SettingsSheet(
+    onClose: () -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    blockedNumbers: Set<String>,
+    onUnblock: (String) -> Unit,
+    hapticsEnabled: Boolean,
+    onHapticsChange: (Boolean) -> Unit,
+    showCallCounts: Boolean,
+    onShowCallCountsChange: (Boolean) -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     Column(
-        Modifier
-            .fillMaxSize()
+        Modifier.fillMaxSize()
             .background(if (LocalObsidianDark.current) Color(0xFF141312) else Color(0xFFF6F2EA))
-            .statusBarsPadding()
-            .padding(20.dp)
+            .statusBarsPadding().padding(horizontal = 20.dp)
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Settings", fontSize = 24.sp, color = obsidianPrimary())
-            IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, "Close")
-            }
+        Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = obsidianPrimary())
+            IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close", tint = obsidianPrimary()) }
         }
-        Spacer(Modifier.height(16.dp))
-        Text("Appearance", color = obsidianSecondary(), fontSize = 13.sp)
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ThemeMode.entries.forEach { mode -> val selected = mode == themeMode
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (selected) Color(0xFFB9A58A).copy(alpha = .42f) else Color.White.copy(alpha = if (LocalObsidianDark.current) .08f else .38f)).border(1.dp, Color.White.copy(alpha = if (LocalObsidianDark.current) .12f else .55f), RoundedCornerShape(16.dp)).clickable { onThemeModeChange(mode) }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) { Text(mode.label, color = obsidianPrimary(), fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Appearance", color = obsidianSecondary(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeMode.entries.forEach { mode ->
+                        val selected = mode == themeMode
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) Color(0xFFB9A58A).copy(alpha = .32f) else if (LocalObsidianDark.current) Color(0xFF24211E) else Color(0xFFECE7DE))
+                                .clickable { onThemeModeChange(mode) }.padding(vertical = 13.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(mode.label, color = obsidianPrimary(), fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                        }
+                    }
+                }
             }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Blocked numbers", color = obsidianSecondary(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                if (blockedNumbers.isEmpty()) {
+                    Text("No numbers in the app's local block list.", color = obsidianPrimary(), fontSize = 14.sp)
+                } else {
+                    blockedNumbers.sorted().forEach { number ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (LocalObsidianDark.current) Color(0xFF24211E) else Color(0xFFECE7DE)).padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Block, null, tint = Color(0xFFE35B5B), modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(9.dp))
+                            Text(number, color = obsidianPrimary(), modifier = Modifier.weight(1f), fontSize = 14.sp)
+                            TextButton(onClick = { onUnblock(number) }) { Text("Unblock") }
+                        }
+                    }
+                }
+                Text("This list is stored by OBSIDIAN CALL. It does not yet block calls at Android system level.", color = obsidianSecondary(), fontSize = 11.sp)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Display", color = obsidianSecondary(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Show call counts", color = obsidianPrimary(), fontSize = 14.sp)
+                        Text("Show totals for each day and repeated number.", color = obsidianSecondary(), fontSize = 11.sp)
+                    }
+                    Switch(checked = showCallCounts, onCheckedChange = onShowCallCountsChange)
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Sound & vibration", color = obsidianSecondary(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Keypad haptics", color = obsidianPrimary(), fontSize = 14.sp)
+                        Text("Vibration feedback when tapping digits.", color = obsidianSecondary(), fontSize = 11.sp)
+                    }
+                    Switch(checked = hapticsEnabled, onCheckedChange = onHapticsChange)
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Accounts", color = obsidianSecondary(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Manage SIM and synced accounts in Android settings.", color = obsidianPrimary(), fontSize = 13.sp)
+                TextButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SYNC_SETTINGS)) } }) {
+                    Text("Open Android account settings")
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Call recording", color = obsidianSecondary(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Unavailable in this build. Android and carrier restrictions vary; no recording control is exposed until a supported recording implementation is added.", color = obsidianPrimary(), fontSize = 12.sp)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Incoming calls", color = obsidianSecondary(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Incoming-call screens and answer/reject behavior are currently handled by the system phone app. OBSIDIAN CALL currently provides outgoing dialing and local contact/call-log views.", color = obsidianPrimary(), fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(20.dp))
         }
     }
 }
