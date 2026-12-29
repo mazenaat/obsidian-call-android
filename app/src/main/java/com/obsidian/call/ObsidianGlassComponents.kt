@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +49,7 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 internal val LocalObsidianDark = staticCompositionLocalOf { false }
 @Composable internal fun obsidianPrimary(): Color = if (LocalObsidianDark.current) Color(0xFFF1ECE4) else Color(0xFF1F1D1A)
