@@ -412,6 +412,7 @@ private fun MainShell(
                             fontSize = 15.sp
                         ),
                         modifier = Modifier.weight(1f).graphicsLayer { alpha = ((searchProgress - .15f) / .85f).coerceIn(0f, 1f) },
+                        enabled = searchOpen,
                         decorationBox = { inner ->
                             if (search.isEmpty()) Text(
                                 if (screen == Screen.Recents) "Search call history..." else "Search contacts...",
@@ -428,7 +429,8 @@ private fun MainShell(
                             search = ""
                             searchOpen = false
                         },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(36.dp),
+                        enabled = searchOpen
                     ) { Icon(Icons.Default.Close, "Close search", tint = Color(0xFFD4D4D4)) }
                 }
             }
