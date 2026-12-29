@@ -14,6 +14,7 @@ import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -266,7 +267,11 @@ private fun MainShell(
                 )
             }
 
-            when (screen) {
+            androidx.compose.animation.AnimatedContent(
+                targetState = screen,
+                label = "dialer_screen_transition"
+            ) { activeScreen ->
+                when (activeScreen) {
                 Screen.Dialpad -> DialpadPage(
                     number,
                     dialSuggestions,
@@ -323,6 +328,8 @@ private fun MainShell(
                     ::call,
                     ::message
                 )
+            }
+                }
             }
         }
 
