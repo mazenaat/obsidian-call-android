@@ -230,7 +230,13 @@ internal fun RecentsPage(
     var expandedKey by remember { mutableStateOf<String?>(null) }
     // Day and per-number grouping is precomputed on Dispatchers.IO.
     // Composition only filters those prepared groups for the selected view.
-    val visibleSections = remember(recentSections, blockedNumbers, spamNumbers, filter, search) {
+    val visibleSections by produceState(
+        initialValue = recentSections,
+        recentSections, blockedNumbers, spamNumbers, filter, search
+    ) {
+        kotlinx.coroutines.delay(120)
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+
         recentSections.mapNotNull { section ->
             val groups = section.groups.mapNotNull { group ->
                 val entries = group.entries.filter { item ->
@@ -255,6 +261,8 @@ internal fun RecentsPage(
                 }
             }
             if (groups.isEmpty()) null else section.copy(groups = groups)
+        }
+    
         }
     }
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
@@ -410,7 +418,12 @@ internal fun ContactsPage(
 ) {
     var editing by remember { mutableStateOf<PhoneContact?>(null) }
     var historyContact by remember { mutableStateOf<PhoneContact?>(null) }
-    val filtered = remember(contacts, search) { contacts.filter { search.isBlank() || it.name.contains(search, true) || it.number.contains(search) } }
+    val filtered by produceState(initialValue = contacts, contacts, search) {
+        kotlinx.coroutines.delay(120)
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            contacts.filter { search.isBlank() || it.name.contains(search, true) || it.number.contains(search) }
+        }
+    }
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Contacts", fontSize = 34.sp, fontWeight = FontWeight.SemiBold, color = obsidianPrimary())
@@ -475,16 +488,20 @@ internal fun SearchPage(
     onCall: (String) -> Unit,
     onMessage: (String) -> Unit
 ) {
-    val matchedContacts = remember(query, contacts) {
-        if (query.isBlank()) contacts else contacts.filter {
-            it.name.contains(query, true) || it.number.contains(query)
+    val matchedContacts by produceState(initialValue = contacts, query, contacts) {
+        kotlinx.coroutines.delay(120)
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            if (query.isBlank()) contacts else contacts.filter {
+                it.name.contains(query, true) || it.number.contains(query)
+            }
         }
     }
-    val matchedRecents = remember(query, recents) {
-        if (query.isBlank()) recents else recents.filter {
-            it.name.contains(query, true) ||
-                it.number.contains(query) ||
-                it.type.contains(query, true)
+    val matchedRecents by produceState(initialValue = recents, query, recents) {
+        kotlinx.coroutines.delay(120)
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            if (query.isBlank()) recents else recents.filter {
+                it.name.contains(query, true) || it.number.contains(query) || it.type.contains(query, true)
+            }
         }
     }
 
