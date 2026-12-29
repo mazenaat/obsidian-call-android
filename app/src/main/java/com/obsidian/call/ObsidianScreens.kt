@@ -219,7 +219,6 @@ private fun GlassKey(
         modifier.height(95.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(keyShape)
             .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .14f), HazeTint(Color.White.copy(alpha = .28f)), 26.dp))
             .background(Brush.verticalGradient(if (LocalObsidianDark.current) listOf(Color(0xFF38332D).copy(alpha = .82f), Color(0xFF242220).copy(alpha = .90f)) else listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .14f))))
-            .border(1.dp, Brush.linearGradient(if (LocalObsidianDark.current) listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .18f)) else listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .50f))), keyShape)
             .clickable(interactionSource = interaction, indication = null) {
                 if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 click()
@@ -544,15 +543,6 @@ internal fun SearchPage(
     }
 }
 
-@Composable
-private fun GlassContextMenu(title: String, onDismiss: () -> Unit, actions: List<Pair<String, () -> Unit>>) {
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.verticalGradient(if (LocalObsidianDark.current) listOf(Color(0xFF38332D), Color(0xFF211F1C)) else listOf(Color.White.copy(alpha = .88f), Color(0xFFECE7DE).copy(alpha = .82f)))).border(1.dp, Color.White.copy(alpha = if (LocalObsidianDark.current) .24f else .95f), RoundedCornerShape(26.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = obsidianPrimary())
-            actions.forEach { (label, action) -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { action() }.padding(horizontal = 12.dp, vertical = 13.dp)) { Text(label, color = if (label == "Delete") Color(0xFFD14343) else obsidianPrimary(), fontSize = 15.sp) } }
-        }
-    }
-}
 
 @Composable
 internal fun SettingsSheet(
