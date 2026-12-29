@@ -40,6 +40,7 @@ import androidx.compose.material3.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.isSystemInDarkTheme
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -353,50 +354,50 @@ private fun MainShell(
                 .navigationBarsPadding()
                 .imePadding()
                 .padding(horizontal = 18.dp, vertical = 8.dp)
-                .height(68.dp),
+                .height(68.dp)
+                .shadow(6.dp, androidx.compose.foundation.shape.CircleShape)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(dockSurface),
             contentAlignment = Alignment.Center
         ) {
-            Row(
-                Modifier.fillMaxSize().graphicsLayer {
-                    alpha = (1f - searchProgress).coerceIn(0f, 1f)
-                    scaleX = 1f - searchProgress * 0.025f
-                    scaleY = 1f - searchProgress * 0.025f
+            LiquidDock(
+                active = screen,
+                onSelect = { selected ->
+                    screen = selected
+                    search = ""
+                    searchOpen = false
                 },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LiquidDock(
-                    active = screen,
-                    onSelect = { selected ->
-                        screen = selected
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    alpha = (1f - searchProgress).coerceIn(0f, 1f)
+                    scaleX = 1f - (0.22f * searchAvailability)
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                },
+                hazeState = hazeState,
+                onSearch = {},
+                showSearch = false
+            )
+
+            Box(
+                Modifier.align(Alignment.CenterEnd).padding(end = 6.dp).size(56.dp)
+                    .graphicsLayer {
+                        alpha = searchAvailability * (1f - searchProgress)
+                        scaleX = 0.92f + 0.08f * searchAvailability
+                        scaleY = 0.92f + 0.08f * searchAvailability
+                    }
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .clickable(
+                        enabled = showSearch && !searchOpen,
+                        indication = null,
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    ) {
                         search = ""
-                        searchOpen = false
+                        searchOpen = true
                     },
-                    modifier = Modifier.weight(1f),
-                    hazeState = hazeState,
-                    onSearch = {},
-                    showSearch = false
-                )
-                Spacer(Modifier.width(16.dp))
-                Box(
-                    Modifier.size(56.dp)
-                        .graphicsLayer {
-                            alpha = searchAvailability * (1f - searchProgress)
-                            scaleX = 0.92f + 0.08f * searchAvailability
-                            scaleY = 0.92f + 0.08f * searchAvailability
-                        }
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(dockSurface)
-                        .clickable(enabled = showSearch && !searchOpen, indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {
-                            search = ""
-                            searchOpen = true
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Search, "Search", tint = activeIcon, modifier = Modifier.size(24.dp))
-                }
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Search, "Search", tint = activeIcon, modifier = Modifier.size(24.dp))
             }
-            // Transform from the trailing edge so the search field expands horizontally
-            // without changing its bottom anchor or triggering a re-layout.
+
             Box(
                 Modifier.align(Alignment.CenterEnd).fillMaxWidth().height(56.dp)
                     .graphicsLayer {
