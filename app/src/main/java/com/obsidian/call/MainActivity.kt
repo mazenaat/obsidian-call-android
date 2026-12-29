@@ -130,7 +130,7 @@ private fun MainShell(
                 Icon(
                     Icons.Default.Settings,
                     "Settings",
-                    tint = Color(0xFF6B655D),
+                    tint = if (isDark) Color(0xFFB8B0A5) else Color(0xFF6B655D),
                     modifier = Modifier.clickable { openSettings() }
                 )
             }
@@ -192,6 +192,7 @@ private fun MainShell(
         if (searchOpen) {
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding()
+                    .hazeEffect(state = hazeState, style = HazeStyle(if (isDark) Color(0xFF242220).copy(alpha = .48f) else Color.White.copy(alpha = .22f), HazeTint(Color.White.copy(alpha = if (isDark) .12f else .34f)), 26.dp))
                     .fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
                 color = if (isDark) Color(0xFF262320).copy(alpha = .92f) else Color.White.copy(alpha = .82f),
