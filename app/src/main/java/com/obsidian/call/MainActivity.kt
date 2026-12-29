@@ -8,6 +8,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +42,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -193,11 +201,22 @@ private fun MainShell(
             }
         }
 
-        if (searchOpen) {
+        AnimatedVisibility(
+            visible = searchOpen,
+            enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
+                scaleIn(initialScale = .96f, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)),
+            exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
+                scaleOut(targetScale = .98f, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
+        ) {
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding()
                     .hazeEffect(state = hazeState, style = HazeStyle(if (isDark) Color(0xFF242220).copy(alpha = .48f) else Color.White.copy(alpha = .22f), HazeTint(Color.White.copy(alpha = if (isDark) .12f else .34f)), 26.dp))
-                    .fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    .fillMaxWidth().animateContentSize(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    ).padding(horizontal = 20.dp, vertical = 8.dp),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
                 color = if (isDark) Color(0xFF262320).copy(alpha = .92f) else Color.White.copy(alpha = .82f),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = if (isDark) .22f else .95f)),
@@ -229,7 +248,8 @@ private fun MainShell(
                     }) { Icon(Icons.Default.Close, "Close search", tint = Color(0xFF6B655D)) }
                 }
             }
-        } else {
+        }
+        if (!searchOpen) {
             Row(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .navigationBarsPadding().padding(horizontal = 18.dp, vertical = 8.dp),
