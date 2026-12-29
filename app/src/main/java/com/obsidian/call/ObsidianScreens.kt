@@ -51,13 +51,18 @@ internal fun DialpadPage(
     add: (String) -> Unit,
     del: () -> Unit,
     call: () -> Unit,
-    hazeState: HazeState
+    hazeState: HazeState,
+    searchQuery: String = ""
 ) {
     val digits = number.filter(Char::isDigit)
-    val matches = if (number.isBlank()) emptyList() else {
-        contacts.filter {
+    val matches = when {
+        searchQuery.isNotBlank() -> contacts.filter {
+            it.name.contains(searchQuery, true) || it.number.contains(searchQuery)
+        }.take(3)
+        number.isNotBlank() -> contacts.filter {
             it.number.filter(Char::isDigit).contains(digits) || it.name.contains(number, true)
         }.take(3)
+        else -> emptyList()
     }
 
     Column(Modifier.fillMaxSize().padding(bottom = 104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
