@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -84,9 +85,13 @@ private fun ObsidianNativeApp() {
     var hapticsEnabled by remember { mutableStateOf(preferences.getBoolean("keypad_haptics", true)) }
     var showCallCounts by remember { mutableStateOf(preferences.getBoolean("show_call_counts", true)) }
     val view = LocalView.current
+    val activity = remember(context) {
+        var current: Context? = context
+        while (current != null && current !is Activity) current = (current as? ContextWrapper)?.baseContext
+        current as? Activity
+    }
     SideEffect {
-        val window = (view.context as? Activity)?.window
-        if (window != null) {
+        activity?.window?.let { window ->
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = !isDark
             controller.isAppearanceLightNavigationBars = !isDark
@@ -210,7 +215,7 @@ private fun MainShell(
                     ::call,
                     ::message,
                     ::copyNumber,
-                    { group -> onRecentsChange(recents.filterNot { it.number == group.number }) },
+                    { group -> val ids = group.entries.map { it.id }.toSet(); onRecentsChange(recents.filterNot { it.id in ids }) },
                     onBlock,
                     { num -> onMarkSpam(num) },
                     { historyTarget = it },
