@@ -3,6 +3,7 @@ package com.obsidian.call
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -212,7 +213,14 @@ internal fun LiquidDock(
     ) {
         val tabWidth = maxWidth / if (showSearch) 4 else 3
         val selectedIndex = tabs.indexOfFirst { it.first == active }.coerceAtLeast(0)
-        val lensOffset by animateDpAsState(targetValue = tabWidth * selectedIndex + 5.dp, label = "dock-lens")
+        val lensOffset by animateDpAsState(
+            targetValue = tabWidth * selectedIndex + 5.dp,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "dock-lens"
+        )
 
         Box(
             Modifier.fillMaxSize().clip(CircleShape)
