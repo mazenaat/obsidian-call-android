@@ -132,11 +132,13 @@ internal fun DialpadPage(
         val keys = listOf("1" to "", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "*" to "", "0" to "+", "#" to "")
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             keys.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    row.forEach { (digit, letters) -> GlassKey(digit, letters, { add(digit) }, hazeState) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (digit, letters) ->
+                        GlassKey(digit, letters, { add(digit) }, hazeState, Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -153,15 +155,22 @@ internal fun DialpadPage(
 }
 
 @Composable
-private fun GlassKey(n: String, letters: String, click: () -> Unit, hazeState: HazeState) {
+private fun GlassKey(
+    n: String,
+    letters: String,
+    click: () -> Unit,
+    hazeState: HazeState,
+    modifier: Modifier = Modifier
+) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) .92f else 1f, label = "key-press")
+    val keyShape = RoundedCornerShape(32.dp)
     Column(
-        Modifier.size(86.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
+        modifier.height(95.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(keyShape)
             .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .14f), HazeTint(Color.White.copy(alpha = .28f)), 26.dp))
             .background(Brush.verticalGradient(if (LocalObsidianDark.current) listOf(Color(0xFF38332D).copy(alpha = .82f), Color(0xFF242220).copy(alpha = .90f)) else listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .14f))))
-            .border(1.dp, Brush.linearGradient(if (LocalObsidianDark.current) listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .18f)) else listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .50f))), CircleShape)
+            .border(1.dp, Brush.linearGradient(if (LocalObsidianDark.current) listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .18f)) else listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .50f))), keyShape)
             .clickable(interactionSource = interaction, indication = null) { click() },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
