@@ -180,6 +180,7 @@ internal fun LiquidDock(
     onSearch: () -> Unit,
     showSearch: Boolean = true
 ) {
+    val scope = rememberCoroutineScope()
     val tabs = listOf(
         Screen.Dialpad to Icons.Default.Dialpad,
         Screen.Recents to Icons.Default.History,
@@ -234,7 +235,9 @@ internal fun LiquidDock(
                         onHorizontalDrag = { change, amount ->
                             change.consume()
                             val maxOffset = (size.width - tabWidthPx + insetPx).coerceAtLeast(insetPx)
-                            lensOffset.snapTo((lensOffset.value + amount).coerceIn(insetPx, maxOffset))
+                            scope.launch {
+                                lensOffset.snapTo((lensOffset.value + amount).coerceIn(insetPx, maxOffset))
+                            }
                         }
                     )
                 }
