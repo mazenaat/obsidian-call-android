@@ -62,6 +62,7 @@ private data class PhoneDataLoad(
     val contacts: List<PhoneContact>,
     val recents: List<RecentCall>,
     val recentSections: List<RecentDaySection>,
+    val dialSuggestions: List<DialSuggestion>,
     val errorMessage: String?
 )
 
@@ -81,6 +82,7 @@ private fun ObsidianNativeApp() {
     var contacts by remember { mutableStateOf(emptyList<PhoneContact>()) }
     var recents by remember { mutableStateOf(emptyList<RecentCall>()) }
     var recentSections by remember { mutableStateOf(emptyList<RecentDaySection>()) }
+    var dialSuggestions by remember { mutableStateOf(emptyList<DialSuggestion>()) }
     var dataLoading by remember { mutableStateOf(true) }
     var dataLoadError by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -144,12 +146,19 @@ private fun ObsidianNativeApp() {
                 contacts = loadedContacts,
                 recents = loadedRecents,
                 recentSections = groupedRecents,
+                dialSuggestions = try {
+                    buildDialSuggestions(loadedContacts, loadedRecents)
+                } catch (error: Exception) {
+                    errors += "Dial suggestions could not be prepared."
+                    emptyList()
+                },
                 errorMessage = errors.takeIf { it.isNotEmpty() }?.distinct()?.joinToString(" ")
             )
         }
         contacts = loaded.contacts
         recents = loaded.recents
         recentSections = loaded.recentSections
+        dialSuggestions = loaded.dialSuggestions
         dataLoadError = loaded.errorMessage
         dataLoading = false
     }
@@ -169,7 +178,7 @@ private fun ObsidianNativeApp() {
                 onShowCallCountsChange = { enabled -> showCallCounts = enabled; preferences.edit().putBoolean("show_call_counts", enabled).apply() }
             )
             else MainShell(
-                contacts, { contacts = it }, recents, { recents = it }, recentSections, dataLoading, dataLoadError, askPermissions, isDark,
+                contacts, { contacts = it }, recents, { recents = it }, recentSections, dialSuggestions, dataLoading, dataLoadError, askPermissions, isDark,
                 blockedNumbers, { number -> blockedNumbers = blockedNumbers + number; preferences.edit().putStringSet("blocked_numbers", blockedNumbers).apply() },
                 { number -> blockedNumbers = blockedNumbers - number; preferences.edit().putStringSet("blocked_numbers", blockedNumbers).apply() },
                 spamNumbers, { number -> spamNumbers = spamNumbers + number; preferences.edit().putStringSet("spam_numbers", spamNumbers).apply() },
@@ -183,7 +192,8 @@ private fun ObsidianNativeApp() {
 private fun MainShell(
     contacts: List<PhoneContact>, onContactsChange: (List<PhoneContact>) -> Unit,
     recents: List<RecentCall>, onRecentsChange: (List<RecentCall>) -> Unit,
-    recentSections: List<RecentDaySection>, dataLoading: Boolean, dataLoadError: String?,
+    recentSections: List<RecentDaySection>, dialSuggestions: List<DialSuggestion>,
+    dataLoading: Boolean, dataLoadError: String?,
     askPermissions: () -> Unit, isDark: Boolean,
     blockedNumbers: Set<String>, onBlock: (String) -> Unit, onUnblock: (String) -> Unit,
     spamNumbers: Set<String>, onMarkSpam: (String) -> Unit,
@@ -260,8 +270,7 @@ private fun MainShell(
             when (screen) {
                 Screen.Dialpad -> DialpadPage(
                     number,
-                    contacts,
-                    recents,
+                    dialSuggestions,
                     hapticsEnabled,
                     { number += it },
                     { if (number.isNotEmpty()) number = number.dropLast(1) },
