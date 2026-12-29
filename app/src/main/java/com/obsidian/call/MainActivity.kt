@@ -57,7 +57,10 @@ private fun ObsidianNativeApp() {
     var recents by remember { mutableStateOf(emptyList<RecentCall>()) }
     var refresh by remember { mutableIntStateOf(0) }
     var settingsOpen by remember { mutableStateOf(false) }
-    var themeMode by remember { mutableStateOf(ThemeMode.System) }
+    val preferences = remember(context) { context.getSharedPreferences("obsidian_call_settings", Context.MODE_PRIVATE) }
+    var themeMode by remember {
+        mutableStateOf(runCatching { ThemeMode.valueOf(preferences.getString("theme_mode", "System") ?: "System") }.getOrDefault(ThemeMode.System))
+    }
     val isDark = when (themeMode) { ThemeMode.System -> isSystemInDarkTheme(); ThemeMode.Light -> false; ThemeMode.Dark -> true }
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
@@ -69,7 +72,7 @@ private fun ObsidianNativeApp() {
     MaterialTheme(colorScheme = if (isDark) darkColorScheme() else lightColorScheme()) {
         CompositionLocalProvider(LocalObsidianDark provides isDark) {
             val askPermissions = { permissions.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.CALL_PHONE)) }
-            if (settingsOpen) SettingsSheet({ settingsOpen = false }, themeMode, { themeMode = it })
+            if (settingsOpen) SettingsSheet({ settingsOpen = false }, themeMode, { mode -> themeMode = mode; preferences.edit().putString("theme_mode", mode.name).apply() })
             else MainShell(contacts, { contacts = it }, recents, { recents = it }, askPermissions, isDark) { settingsOpen = true }
         }
     }
