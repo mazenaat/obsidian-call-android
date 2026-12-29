@@ -16,6 +16,13 @@ internal data class RecentCall(
     val recordingDuration: String? = null
 )
 
+internal data class DialSuggestion(
+    val name: String,
+    val number: String,
+    val callCount: Int,
+    val lastUsed: Long
+)
+
 internal data class GroupedRecentCall(
     val key: String,
     val name: String,
