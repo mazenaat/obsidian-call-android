@@ -37,3 +37,5 @@ internal enum class RecentsFilter(val label: String) {
     Blocked("Blocked"),
     Spam("Spam")
 }
+
+internal enum class ThemeMode(val label: String) { System("System"), Light("Light"), Dark("Dark") }
