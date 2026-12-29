@@ -187,6 +187,9 @@ internal fun LiquidDock(
         Screen.Recents to Icons.Default.History,
         Screen.Contacts to Icons.Default.Contacts
     )
+    val selectedIndex = tabs.indexOfFirst { it.first == active }.coerceAtLeast(0)
+    val scope = rememberCoroutineScope()
+    var dragging by remember { mutableStateOf(false) }
 
     BoxWithConstraints(
         modifier.fillMaxWidth()
@@ -195,79 +198,108 @@ internal fun LiquidDock(
     ) {
         val slotCount = if (showSearch) 4 else 3
         val tabWidth = maxWidth / slotCount
-        val selectedIndex = tabs.indexOfFirst { it.first == active }.coerceAtLeast(0)
         val density = LocalDensity.current
         val tabWidthPx = with(density) { tabWidth.toPx() }
         val insetPx = with(density) { 5.dp.toPx() }
+        val maxOffsetPx = (with(density) { maxWidth.toPx() } - tabWidthPx - insetPx)
+            .coerceAtLeast(insetPx)
         val targetOffsetPx = insetPx + tabWidthPx * selectedIndex
-        val animatedOffset by androidx.compose.animation.core.animateFloatAsState(
-            targetValue = targetOffsetPx,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
-            label = "dock_lens_offset"
-        )
-        var dragging by remember { mutableStateOf(false) }
-        var dragOffsetPx by remember { mutableFloatStateOf(0f) }
-        val lensPosition = if (dragging) targetOffsetPx + dragOffsetPx else animatedOffset
+        val lensOffset = remember { Animatable(targetOffsetPx) }
+
+        LaunchedEffect(active, tabWidthPx, showSearch) {
+            if (!dragging) {
+                lensOffset.animateTo(
+                    targetOffsetPx,
+                    spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+                )
+            }
+        }
 
         Box(
-            Modifier.fillMaxSize().clip(CircleShape)
+            Modifier.fillMaxSize()
+                .clip(CircleShape)
                 .hazeEffect(
                     state = hazeState,
                     style = HazeStyle(
-                        backgroundColor = if (LocalObsidianDark.current) Color(0xFF242220) else Color(0xFFECE7DE),
+                        backgroundColor = if (LocalObsidianDark.current) Color(0xFF252321) else Color(0xFFECE7DE),
                         tint = HazeTint(Color.White.copy(alpha = .08f)),
                         blurRadius = 20.dp
                     )
                 )
                 .background(if (LocalObsidianDark.current) Color(0xFF252321) else Color(0xFFECE7DE))
-                .pointerInput(tabWidthPx, slotCount) {
+                .pointerInput(tabWidthPx, maxOffsetPx, active) {
                     detectHorizontalDragGestures(
-                        onDragStart = { dragging = true; dragOffsetPx = animatedOffset - targetOffsetPx },
-                        onDragCancel = { dragOffsetPx = 0f; dragging = false },
+                        onDragStart = { dragging = true },
+                        onDragCancel = {
+                            dragging = false
+                            scope.launch {
+                                lensOffset.animateTo(
+                                    insetPx + tabWidthPx * selectedIndex,
+                                    spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+                                )
+                            }
+                        },
                         onDragEnd = {
-                            val maxOffset = (size.width - tabWidthPx + insetPx).coerceAtLeast(insetPx)
-                            val currentPosition = (targetOffsetPx + dragOffsetPx).coerceIn(insetPx, maxOffset)
+                            val currentPosition = lensOffset.value.coerceIn(insetPx, maxOffsetPx)
                             val index = ((currentPosition - insetPx + tabWidthPx / 2f) / tabWidthPx)
                                 .toInt().coerceIn(0, tabs.lastIndex)
-                            dragOffsetPx = 0f
-                            onSelect(tabs[index].first)
                             dragging = false
+                            onSelect(tabs[index].first)
+                            scope.launch {
+                                lensOffset.animateTo(
+                                    insetPx + tabWidthPx * index,
+                                    spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+                                )
+                            }
                         },
                         onHorizontalDrag = { change, amount ->
                             change.consume()
-                            val maxOffset = (size.width - tabWidthPx + insetPx).coerceAtLeast(insetPx)
-                            dragOffsetPx = (dragOffsetPx + amount).coerceIn(
-                                insetPx - targetOffsetPx,
-                                maxOffset - targetOffsetPx
-                            )
+                            val next = (lensOffset.value + amount).coerceIn(insetPx, maxOffsetPx)
+                            lensOffset.snapTo(next)
                         }
                     )
                 }
-        )
-
-        Box(
-            Modifier.graphicsLayer { translationX = lensPosition }
-                .width(tabWidth - 10.dp).fillMaxHeight().padding(vertical = 5.dp)
-                .clip(CircleShape)
-                .background(if (LocalObsidianDark.current) Color(0xFF514A41) else Color(0xFFD4C9B8))
-        )
-
-        Row(Modifier.fillMaxSize()) {
-            tabs.forEach { (screen, icon) ->
-                val isActive = screen == active
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable { onSelect(screen) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(icon, contentDescription = screen.name, tint = if (isActive) obsidianPrimary() else obsidianSecondary())
+        ) {
+            Box(
+                Modifier.graphicsLayer {
+                    translationX = lensOffset.value
                 }
-            }
-            if (showSearch) {
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable { onSearch() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Search, contentDescription = "Search", tint = obsidianSecondary())
+                    .width(tabWidth - 10.dp)
+                    .fillMaxHeight()
+                    .padding(vertical = 5.dp)
+                    .clip(CircleShape)
+                    .background(if (LocalObsidianDark.current) Color(0xFF514A41) else Color(0xFFD4C9B8))
+            )
+
+            Row(Modifier.fillMaxSize()) {
+                tabs.forEach { (screen, icon) ->
+                    val isActive = screen == active
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+                            .clickable(
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                indication = null
+                            ) { onSelect(screen) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            icon,
+                            contentDescription = screen.name,
+                            tint = if (isActive) obsidianPrimary() else obsidianSecondary()
+                        )
+                    }
+                }
+                if (showSearch) {
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+                            .clickable(
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                indication = null
+                            ) { onSearch() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = "Search", tint = obsidianSecondary())
+                    }
                 }
             }
         }
