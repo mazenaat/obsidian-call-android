@@ -6,6 +6,11 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +73,7 @@ internal fun DialpadPage(
         }.take(4)
         else -> emptyList()
     }
+    val haptics = LocalHapticFeedback.current
     val ghostSuffix = if (number.isNotEmpty()) {
         val firstSuggestedDigits = matches.firstOrNull()?.number?.filter(Char::isDigit).orEmpty()
         if (firstSuggestedDigits.startsWith(digits) && firstSuggestedDigits.length > digits.length) {
@@ -108,8 +116,14 @@ internal fun DialpadPage(
                     }
                 }
             }
-            if (matches.isNotEmpty()) {
-                Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = matches.isNotEmpty(),
+                enter = fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                    slideInVertically(initialOffsetY = { -it / 12 }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)),
+                exit = fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
+                    slideOutVertically(targetOffsetY = { -it / 12 }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
+            ) {
+                Column(Modifier.fillMaxWidth().animateContentSize(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     matches.forEach { contact ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = if (LocalObsidianDark.current) .10f else .50f))
@@ -164,14 +178,33 @@ private fun GlassKey(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) .92f else 1f, label = "key-press")
-    val keyShape = RoundedCornerShape(32.dp)
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) .94f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "key-press"
+    )
+    val cornerRadius by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (pressed) 22.dp else 32.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "key-corner"
+    )
+    val keyShape = RoundedCornerShape(cornerRadius)
+    val haptics = LocalHapticFeedback.current
     Column(
         modifier.height(95.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(keyShape)
             .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .14f), HazeTint(Color.White.copy(alpha = .28f)), 26.dp))
             .background(Brush.verticalGradient(if (LocalObsidianDark.current) listOf(Color(0xFF38332D).copy(alpha = .82f), Color(0xFF242220).copy(alpha = .90f)) else listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .14f))))
             .border(1.dp, Brush.linearGradient(if (LocalObsidianDark.current) listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .18f)) else listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .50f))), keyShape)
-            .clickable(interactionSource = interaction, indication = null) { click() },
+            .clickable(interactionSource = interaction, indication = null) {
+                haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                click()
+            },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
         Text(n, fontSize = 34.sp, color = obsidianPrimary())
