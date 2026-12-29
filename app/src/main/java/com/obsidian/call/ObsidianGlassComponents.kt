@@ -193,7 +193,6 @@ internal fun LiquidDock(
 
     BoxWithConstraints(
         modifier.fillMaxWidth()
-            .padding(horizontal = if (showSearch) 18.dp else 0.dp)
             .height(68.dp)
     ) {
         val slotCount = if (showSearch) 4 else 3
@@ -217,16 +216,6 @@ internal fun LiquidDock(
 
         Box(
             Modifier.fillMaxSize()
-                .clip(CircleShape)
-                .hazeEffect(
-                    state = hazeState,
-                    style = HazeStyle(
-                        backgroundColor = if (LocalObsidianDark.current) Color(0xFF252321) else Color(0xFFECE7DE),
-                        tint = HazeTint(Color.White.copy(alpha = .08f)),
-                        blurRadius = 20.dp
-                    )
-                )
-                .background(if (LocalObsidianDark.current) Color(0xFF252321) else Color(0xFFECE7DE))
                 .pointerInput(tabWidthPx, maxOffsetPx, active) {
                     detectHorizontalDragGestures(
                         onDragStart = { dragging = true },
