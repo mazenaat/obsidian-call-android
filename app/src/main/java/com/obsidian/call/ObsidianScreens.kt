@@ -293,6 +293,16 @@ internal fun RecentsPage(
         }
         Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
+            if (visibleSections.isEmpty()) {
+                item(key = "recents_empty") {
+                    Text(
+                        if (recentSections.isEmpty()) "No call history is available yet." else "No calls match this filter.",
+                        Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 8.dp),
+                        color = obsidianSecondary(),
+                        fontSize = 13.sp
+                    )
+                }
+            }
             visibleSections.forEach { section ->
                 val day = section.dayStart
                 val dayGroups = section.groups
