@@ -48,8 +48,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 internal val LocalObsidianDark = staticCompositionLocalOf { false }
-@Composable internal fun obsidianPrimary(): Color = if (LocalObsidianDark.current) Color(0xFFF1ECE4) else obsidianPrimary()
-@Composable internal fun obsidianSecondary(): Color = if (LocalObsidianDark.current) Color(0xFFB8B0A5) else obsidianSecondary()
+@Composable internal fun obsidianPrimary(): Color = if (LocalObsidianDark.current) Color(0xFFF1ECE4) else Color(0xFF1F1D1A)
+@Composable internal fun obsidianSecondary(): Color = if (LocalObsidianDark.current) Color(0xFFB8B0A5) else Color(0xFF6B655D)
 
 @Composable
 internal fun ObsidianBackdrop(hazeState: HazeState, isDark: Boolean = LocalObsidianDark.current) {
@@ -74,11 +74,11 @@ internal fun Avatar(name: String) {
         Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .background(Color(0xFFF3DDD2).copy(alpha = .85f))
+            .background(if (LocalObsidianDark.current) Color(0xFF39332D) else Color(0xFFF3DDD2).copy(alpha = .85f))
             .border(0.8.dp, Color.White.copy(alpha = .85f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Text(initial, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF4A403A))
+        Text(initial, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = obsidianPrimary())
     }
 }
 
@@ -135,18 +135,18 @@ internal fun SwipeActionGlassCard(
                 .hazeEffect(
                     state = hazeState,
                     style = HazeStyle(
-                        backgroundColor = Color.White.copy(alpha = .20f),
-                        tint = HazeTint(Color.White.copy(alpha = .35f)),
+                        backgroundColor = if (LocalObsidianDark.current) Color(0xFF242220).copy(alpha = .55f) else Color.White.copy(alpha = .20f),
+                        tint = HazeTint(Color.White.copy(alpha = if (LocalObsidianDark.current) .12f else .35f)),
                         blurRadius = 24.dp
                     )
                 )
                 .background(
-                    Brush.verticalGradient(listOf(if (LocalObsidianDark.current) Color(0xFF252321).copy(alpha = .86f) else Color.White.copy(alpha = .48f), Color.White.copy(alpha = .18f)))
+                    Brush.verticalGradient(if (LocalObsidianDark.current) listOf(Color(0xFF38332D).copy(alpha = .82f), Color(0xFF242220).copy(alpha = .88f)) else listOf(Color.White.copy(alpha = .48f), Color.White.copy(alpha = .18f)))
                 )
                 .border(
                     1.dp,
                     Brush.linearGradient(
-                        listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), if (LocalObsidianDark.current) Color(0xFF252321).copy(alpha = .86f) else Color.White.copy(alpha = .48f))
+                        if (LocalObsidianDark.current) listOf(Color.White.copy(alpha = .26f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .18f)) else listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .48f))
                     ),
                     RoundedCornerShape(20.dp)
                 )
