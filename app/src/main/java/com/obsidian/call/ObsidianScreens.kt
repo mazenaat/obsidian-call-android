@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +53,8 @@ internal fun DialpadPage(
     del: () -> Unit,
     call: () -> Unit,
     hazeState: HazeState,
-    searchQuery: String = ""
+    searchQuery: String = "",
+    selectContact: (String) -> Unit = add
 ) {
     val digits = number.filter(Char::isDigit)
     val matches = when {
@@ -70,34 +72,34 @@ internal fun DialpadPage(
             Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (number.isNotEmpty()) {
-                        Text(number, color = Color(0xFF1E1D1A), fontSize = if (number.length > 13) 25.sp else 34.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(number, color = obsidianPrimary(), fontSize = if (number.length > 13) 26.sp else 34.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (number.isNotEmpty()) {
                     Box(
                         Modifier.size(40.dp).clip(CircleShape)
                             .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .20f), HazeTint(Color.White.copy(alpha = .32f)), 18.dp))
-                            .background(Color.White.copy(alpha = .48f)).border(1.dp, Color.White.copy(alpha = .85f), CircleShape)
+                            .background(Color.White.copy(alpha = if (LocalObsidianDark.current) .10f else .48f)).border(1.dp, Color.White.copy(alpha = .85f), CircleShape)
                             .clickable { del() },
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Default.Backspace, "Delete", tint = Color(0xFF1E1D1A), modifier = Modifier.size(18.dp)) }
+                    ) { Icon(Icons.Default.Backspace, "Delete", tint = obsidianPrimary(), modifier = Modifier.size(18.dp)) }
                 }
             }
             if (matches.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     matches.forEach { contact ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .50f))
-                                .border(1.dp, Color.White.copy(alpha = .80f), RoundedCornerShape(16.dp)).clickable { add(contact.number) } .padding(horizontal = 14.dp, vertical = 10.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = if (LocalObsidianDark.current) .10f else .50f))
+                                .border(1.dp, Color.White.copy(alpha = .80f), RoundedCornerShape(16.dp)).clickable { selectContact(contact.number) }.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Avatar(contact.name)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(contact.name, fontSize = 13.sp, color = Color(0xFF1F1D1A))
-                                Text(contact.number, fontSize = 11.sp, color = Color(0xFF6B655D))
+                                Text(contact.name, fontSize = 13.sp, color = obsidianPrimary())
+                                Text(contact.number, fontSize = 11.sp, color = obsidianSecondary())
                             }
-                            Icon(Icons.Default.Call, null, tint = Color(0xFF6B655D), modifier = Modifier.size(17.dp))
+                            Icon(Icons.Default.Call, null, tint = obsidianSecondary(), modifier = Modifier.size(17.dp))
                         }
                     }
                 }
@@ -105,16 +107,16 @@ internal fun DialpadPage(
         }
         Spacer(Modifier.weight(1f))
         val keys = listOf("1" to "", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "*" to "", "0" to "+", "#" to "")
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             keys.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
                     row.forEach { (digit, letters) -> GlassKey(digit, letters, { add(digit) }, hazeState) }
                 }
             }
         }
         Spacer(Modifier.height(14.dp))
         Box(
-            Modifier.size(92.dp).clip(CircleShape)
+            Modifier.size(84.dp).clip(CircleShape)
                 .hazeEffect(state = hazeState, style = HazeStyle(Color(0xFF35C58C).copy(alpha = .12f), HazeTint(Color(0xFF6FE2B5).copy(alpha = .18f)), 30.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xFF8CE8C5).copy(alpha = .52f), Color(0xFF20B981).copy(alpha = .38f))))
                 .border(1.4.dp, Color.White.copy(alpha = .92f), CircleShape)
@@ -130,15 +132,15 @@ private fun GlassKey(n: String, letters: String, click: () -> Unit, hazeState: H
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) .92f else 1f, label = "key-press")
     Column(
-        Modifier.size(84.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
+        Modifier.size(78.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
             .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .14f), HazeTint(Color.White.copy(alpha = .28f)), 26.dp))
             .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .14f))))
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .50f))), CircleShape)
+            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = if (LocalObsidianDark.current) .10f else .50f))), CircleShape)
             .clickable(interactionSource = interaction, indication = null) { click() },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
-        Text(n, fontSize = 30.sp, color = Color(0xFF1F1D1A))
-        if (letters.isNotEmpty()) Text(letters, fontSize = 9.sp, color = Color(0xFF6B655D), letterSpacing = 1.4.sp)
+        Text(n, fontSize = 34.sp, color = obsidianPrimary())
+        if (letters.isNotEmpty()) Text(letters, fontSize = 9.sp, color = obsidianSecondary(), letterSpacing = 1.4.sp)
     }
 }
 
@@ -169,14 +171,14 @@ internal fun RecentsPage(
         }.sortedByDescending { it.latestDate }
     }
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
-        Text("Recents", fontSize = 28.sp, color = Color(0xFF1F1D1A))
+        Text("Recents", fontSize = 28.sp, color = obsidianPrimary())
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RecentsFilter.entries.forEach { f ->
                 val selected = f == filter
                 Box(Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = if (selected) .70f else .35f))
                     .border(1.dp, Color.White.copy(alpha = if (selected) .95f else .65f), RoundedCornerShape(50)).clickable { filter = f }.padding(horizontal = 14.dp, vertical = 7.dp)) {
-                    Text(f.label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = Color(0xFF1F1D1A))
+                    Text(f.label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = obsidianPrimary())
                 }
             }
         }
@@ -191,37 +193,31 @@ internal fun RecentsPage(
                             Avatar(group.name); Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(group.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF1F1D1A))
+                                    Text(group.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = obsidianPrimary())
                                     if (group.count > 1) {
                                         Spacer(Modifier.width(6.dp))
-                                        Text("(${group.count})", fontSize = 12.sp, color = Color(0xFF6B655D), modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .55f)).padding(horizontal = 6.dp, vertical = 1.dp))
+                                        Text("(${group.count})", fontSize = 12.sp, color = obsidianSecondary(), modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = if (LocalObsidianDark.current) .12f else .55f)).padding(horizontal = 6.dp, vertical = 1.dp))
                                     }
                                 }
-                                Text("${group.number} · ${group.latestType}", fontSize = 12.sp, color = Color(0xFF6B655D))
+                                Text("${group.number} · ${group.latestType}", fontSize = 12.sp, color = obsidianSecondary())
                             }
-                            Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(group.latestDate)), fontSize = 11.sp, color = Color(0xFF6B655D))
+                            Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(group.latestDate)), fontSize = 11.sp, color = obsidianSecondary())
                         }
                         AnimatedVisibility(isExpanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                HorizontalDivider(color = Color.White.copy(alpha = .6f))
+                                HorizontalDivider(color = Color.White.copy(alpha = if (LocalObsidianDark.current) .18f else .6f))
                                 group.entries.drop(1).take(4).forEach { entry ->
-                                    Text("${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.date))} · ${entry.type}", fontSize = 12.sp, color = Color(0xFF4A4640))
+                                    Text("${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.date))} · ${entry.type}", fontSize = 12.sp, color = obsidianSecondary())
                                 }
                                 group.recordingDuration?.let { dur ->
-                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .55f)).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = if (LocalObsidianDark.current) .12f else .55f)).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                         Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFF1F9E68)); Spacer(Modifier.width(6.dp)); Text("Recording", fontSize = 12.sp) }
-                                        Text(dur, fontSize = 12.sp, color = Color(0xFF6B655D))
+                                        Text(dur, fontSize = 12.sp, color = obsidianSecondary())
                                     }
                                 }
                             }
                         }
-                        DropdownMenu(menuOpen, { menuOpen = false }) {
-                            DropdownMenuItem(text = { Text("Delete", color = Color(0xFFD14343)) }, onClick = { menuOpen = false; onDeleteGroup(group) })
-                            DropdownMenuItem(text = { Text("Copy Number") }, onClick = { menuOpen = false; onCopy(group.number) })
-                            DropdownMenuItem(text = { Text("Block") }, onClick = { menuOpen = false; onBlock(group.number) })
-                            DropdownMenuItem(text = { Text("History") }, onClick = { menuOpen = false; onOpenHistory(group) })
-                            DropdownMenuItem(text = { Text("Mark Spam") }, onClick = { menuOpen = false; onMarkSpam(group.number) })
-                        }
+                        if (menuOpen) GlassContextMenu(group.name, { menuOpen = false }, listOf("Delete" to { menuOpen = false; onDeleteGroup(group) }, "Copy Number" to { menuOpen = false; onCopy(group.number) }, "Block" to { menuOpen = false; onBlock(group.number) }, "History" to { menuOpen = false; onOpenHistory(group) }))
                     }
                 }
             }
@@ -240,7 +236,7 @@ internal fun ContactsPage(
     val filtered = remember(contacts, search) { contacts.filter { search.isBlank() || it.name.contains(search, true) || it.number.contains(search) } }
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Contacts", fontSize = 28.sp, color = Color(0xFF1F1D1A))
+            Text("Contacts", fontSize = 28.sp, color = obsidianPrimary())
             if (contacts.isEmpty()) TextButton(onClick = askPermissions) { Text("Grant Access") }
         }
         Spacer(Modifier.height(10.dp))
@@ -250,14 +246,9 @@ internal fun ContactsPage(
                 SwipeActionGlassCard(hazeState, { onCall(contact.number) }, { onMessage(contact.number) }, { editing = contact }, { menuOpen = true }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Avatar(contact.name); Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) { Text(contact.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF1F1D1A)); Text(contact.number, fontSize = 12.sp, color = Color(0xFF6B655D)) }
+                        Column(Modifier.weight(1f)) { Text(contact.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = obsidianPrimary()); Text(contact.number, fontSize = 12.sp, color = obsidianSecondary()) }
                     }
-                    DropdownMenu(menuOpen, { menuOpen = false }) {
-                        DropdownMenuItem(text = { Text("Delete", color = Color(0xFFD14343)) }, onClick = { menuOpen = false; onDeleteContact(contact) })
-                        DropdownMenuItem(text = { Text("Copy Number") }, onClick = { menuOpen = false; onCopy(contact.number) })
-                        DropdownMenuItem(text = { Text("Block") }, onClick = { menuOpen = false; onBlock(contact.number) })
-                        DropdownMenuItem(text = { Text("History") }, onClick = { menuOpen = false; historyContact = contact })
-                    }
+                    if (menuOpen) GlassContextMenu(contact.name, { menuOpen = false }, listOf("Delete" to { menuOpen = false; onDeleteContact(contact) }, "Copy Number" to { menuOpen = false; onCopy(contact.number) }, "Block" to { menuOpen = false; onBlock(contact.number) }, "History" to { menuOpen = false; historyContact = contact }))
                 }
             }
         }
@@ -296,7 +287,7 @@ internal fun SearchPage(
     }
 
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
-        Text("Search", fontSize = 28.sp, color = Color(0xFF1F1D1A))
+        Text("Search", fontSize = 28.sp, color = obsidianPrimary())
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(
             value = query,
@@ -309,7 +300,7 @@ internal fun SearchPage(
         Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (matchedContacts.isNotEmpty()) {
-                item { Text("Contacts (${matchedContacts.size})", fontSize = 13.sp, color = Color(0xFF6B655D)) }
+                item { Text("Contacts (${matchedContacts.size})", fontSize = 13.sp, color = obsidianSecondary()) }
                 items(matchedContacts, key = { "c_${it.id}" }) { c ->
                     SwipeActionGlassCard(
                         hazeState = hazeState,
@@ -321,15 +312,15 @@ internal fun SearchPage(
                             Avatar(c.name)
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text(c.name, fontSize = 15.sp, color = Color(0xFF1F1D1A))
-                                Text(c.number, fontSize = 12.sp, color = Color(0xFF6B655D))
+                                Text(c.name, fontSize = 15.sp, color = obsidianPrimary())
+                                Text(c.number, fontSize = 12.sp, color = obsidianSecondary())
                             }
                         }
                     }
                 }
             }
             if (matchedRecents.isNotEmpty()) {
-                item { Text("Recents (${matchedRecents.size})", fontSize = 13.sp, color = Color(0xFF6B655D)) }
+                item { Text("Recents (${matchedRecents.size})", fontSize = 13.sp, color = obsidianSecondary()) }
                 items(matchedRecents, key = { "r_${it.id}" }) { r ->
                     SwipeActionGlassCard(
                         hazeState = hazeState,
@@ -341,8 +332,8 @@ internal fun SearchPage(
                             Avatar(r.name)
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text(r.name, fontSize = 15.sp, color = Color(0xFF1F1D1A))
-                                Text("${r.number} · ${r.type}", fontSize = 12.sp, color = Color(0xFF6B655D))
+                                Text(r.name, fontSize = 15.sp, color = obsidianPrimary())
+                                Text("${r.number} · ${r.type}", fontSize = 12.sp, color = obsidianSecondary())
                             }
                         }
                     }
@@ -353,11 +344,21 @@ internal fun SearchPage(
 }
 
 @Composable
-internal fun SettingsSheet(onClose: () -> Unit) {
+private fun GlassContextMenu(title: String, onDismiss: () -> Unit, actions: List<Pair<String, () -> Unit>>) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.verticalGradient(if (LocalObsidianDark.current) listOf(Color(0xFF38332D), Color(0xFF211F1C)) else listOf(Color.White.copy(alpha = .88f), Color(0xFFECE7DE).copy(alpha = .82f)))).border(1.dp, Color.White.copy(alpha = if (LocalObsidianDark.current) .24f else .95f), RoundedCornerShape(26.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = obsidianPrimary())
+            actions.forEach { (label, action) -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { action() }.padding(horizontal = 12.dp, vertical = 13.dp)) { Text(label, color = if (label == "Delete") Color(0xFFD14343) else obsidianPrimary(), fontSize = 15.sp) } }
+        }
+    }
+}
+
+@Composable
+internal fun SettingsSheet(onClose: () -> Unit, themeMode: ThemeMode, onThemeModeChange: (ThemeMode) -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFFF6F2EA))
+            .background(if (LocalObsidianDark.current) Color(0xFF141312) else Color(0xFFF6F2EA))
             .statusBarsPadding()
             .padding(20.dp)
     ) {
@@ -366,12 +367,18 @@ internal fun SettingsSheet(onClose: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Settings", fontSize = 24.sp, color = Color(0xFF1F1D1A))
+            Text("Settings", fontSize = 24.sp, color = obsidianPrimary())
             IconButton(onClick = onClose) {
                 Icon(Icons.Default.Close, "Close")
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("OBSIDIAN Liquid Glass Dialer", color = Color(0xFF6B655D))
+        Text("Appearance", color = obsidianSecondary(), fontSize = 13.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ThemeMode.entries.forEach { mode -> val selected = mode == themeMode
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (selected) Color(0xFFB9A58A).copy(alpha = .42f) else Color.White.copy(alpha = if (LocalObsidianDark.current) .08f else .38f)).border(1.dp, Color.White.copy(alpha = if (LocalObsidianDark.current) .12f else .55f), RoundedCornerShape(16.dp)).clickable { onThemeModeChange(mode) }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) { Text(mode.label, color = obsidianPrimary(), fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) }
+            }
+        }
     }
 }
