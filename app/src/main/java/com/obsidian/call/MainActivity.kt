@@ -332,14 +332,21 @@ private fun MainShell(
             }
         }
 
-        // One fixed bottom host owns both system insets. The dock and search pill
-        // share the same anchor, so opening search cannot vertically re-center it.
+        // Persistent bottom host: navigation, search affordance and search field stay
+        // outside the animated page content and share one inset-aware anchor.
         val showSearch = screen == Screen.Recents || screen == Screen.Contacts
         val searchProgress by androidx.compose.animation.core.animateFloatAsState(
             targetValue = if (searchOpen && showSearch) 1f else 0f,
-            animationSpec = spring(dampingRatio = 0.84f, stiffness = 340f),
-            label = "bottom_search_expand"
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+            label = "bottom_search_progress"
         )
+        val searchAvailability by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (showSearch) 1f else 0f,
+            animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
+            label = "bottom_search_availability"
+        )
+        val dockSurface = if (isDark) Color(0xFF252321) else Color(0xFFECE7DE)
+        val activeIcon = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A)
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .navigationBarsPadding()
@@ -368,39 +375,48 @@ private fun MainShell(
                     onSearch = {},
                     showSearch = false
                 )
-                if (showSearch) {
-                    Spacer(Modifier.width(16.dp))
-                    Surface(
-                        onClick = { search = ""; searchOpen = true },
-                        modifier = Modifier.size(56.dp),
-                        shape = androidx.compose.foundation.shape.CircleShape,
-                        color = if (isDark) Color(0xFF262320) else Color(0xFFECE7DE),
-                        shadowElevation = 5.dp
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Search, "Search", tint = Color(0xFFD4D4D4), modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
+                Box(
+                    Modifier.size(56.dp)
+                        .graphicsLayer {
+                            alpha = searchAvailability * (1f - searchProgress)
+                            scaleX = 0.92f + 0.08f * searchAvailability
+                            scaleY = 0.92f + 0.08f * searchAvailability
                         }
-                    }
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(dockSurface)
+                        .clickable(enabled = showSearch && !searchOpen, indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {
+                            search = ""
+                            searchOpen = true
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Search, "Search", tint = activeIcon, modifier = Modifier.size(24.dp))
                 }
             }
-            // The expanded pill overlays the dock at the same bottom coordinate.
-            Surface(
-                modifier = Modifier.align(Alignment.CenterEnd).fillMaxWidth().height(56.dp)
+            // Transform from the trailing edge so the search field expands horizontally
+            // without changing its bottom anchor or triggering a re-layout.
+            Box(
+                Modifier.align(Alignment.CenterEnd).fillMaxWidth().height(56.dp)
                     .graphicsLayer {
                         alpha = searchProgress
-                        scaleX = 0.16f + 0.84f * searchProgress
+                        scaleX = 0.08f + 0.92f * searchProgress
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
-                    },
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = if (isDark) Color(0xFF262320).copy(alpha = .97f) else Color(0xFFECE7DE).copy(alpha = .98f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = if (isDark) .16f else .7f)),
-                shadowElevation = 6.dp
+                    }
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(dockSurface)
+                    .border(
+                        1.dp,
+                        if (isDark) Color.White.copy(alpha = .12f) else Color(0xFF1F1D1A).copy(alpha = .10f),
+                        androidx.compose.foundation.shape.CircleShape
+                    ),
+                contentAlignment = Alignment.Center
             ) {
                 Row(
                     Modifier.fillMaxSize().padding(start = 16.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Search, "Search", tint = Color(0xFFD4D4D4), modifier = Modifier.size(24.dp))
+                    Icon(Icons.Default.Search, "Search", tint = activeIcon, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(10.dp))
                     androidx.compose.foundation.text.BasicTextField(
                         value = search,
@@ -410,7 +426,9 @@ private fun MainShell(
                             color = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A),
                             fontSize = 15.sp
                         ),
-                        modifier = Modifier.weight(1f).graphicsLayer { alpha = ((searchProgress - .15f) / .85f).coerceIn(0f, 1f) },
+                        modifier = Modifier.weight(1f).graphicsLayer {
+                            alpha = ((searchProgress - .12f) / .88f).coerceIn(0f, 1f)
+                        },
                         enabled = searchOpen,
                         decorationBox = { inner ->
                             if (search.isEmpty()) Text(
@@ -421,16 +439,19 @@ private fun MainShell(
                             inner()
                         }
                     )
-                    IconButton(
-                        onClick = {
-                            keyboard?.hide()
-                            searchFocused = false
-                            search = ""
-                            searchOpen = false
-                        },
-                        modifier = Modifier.size(36.dp),
-                        enabled = searchOpen
-                    ) { Icon(Icons.Default.Close, "Close search", tint = Color(0xFFD4D4D4)) }
+                    Box(
+                        Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .clickable(
+                                enabled = searchOpen,
+                                indication = null,
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                            ) {
+                                keyboard?.hide()
+                                search = ""
+                                searchOpen = false
+                            },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Default.Close, "Close search", tint = activeIcon) }
                 }
             }
         }
