@@ -123,7 +123,7 @@ internal fun buildRecentDaySections(recents: List<RecentCall>): List<RecentDaySe
                 groups = groups.map { entries ->
                     val latest = entries.first()
                     GroupedRecentCall(
-                        key = normalizedNumber(latest) + "_" + latest.date,
+                        key = normalizedNumber(latest) + "_" + latest.id,
                         name = latest.name.ifBlank { latest.number },
                         number = latest.number,
                         latestType = latest.type,
