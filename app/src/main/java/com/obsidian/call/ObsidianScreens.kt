@@ -1,0 +1,374 @@
+package com.obsidian.call
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backspace
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+internal fun DialpadPage(
+    number: String,
+    contacts: List<PhoneContact>,
+    add: (String) -> Unit,
+    del: () -> Unit,
+    call: () -> Unit,
+    hazeState: HazeState
+) {
+    val digits = number.filter(Char::isDigit)
+    val matches = if (number.isBlank()) emptyList() else {
+        contacts.filter {
+            it.number.filter(Char::isDigit).contains(digits) || it.name.contains(number, true)
+        }.take(3)
+    }
+
+    Column(Modifier.fillMaxSize().padding(bottom = 104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (number.isNotEmpty()) {
+                        Text(number, color = Color(0xFF1E1D1A), fontSize = if (number.length > 13) 25.sp else 34.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (number.isNotEmpty()) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape)
+                            .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .20f), HazeTint(Color.White.copy(alpha = .32f)), 18.dp))
+                            .background(Color.White.copy(alpha = .48f)).border(1.dp, Color.White.copy(alpha = .85f), CircleShape)
+                            .clickable { del() },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Default.Backspace, "Delete", tint = Color(0xFF1E1D1A), modifier = Modifier.size(18.dp)) }
+                }
+            }
+            if (matches.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    matches.forEach { contact ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .50f))
+                                .border(1.dp, Color.White.copy(alpha = .80f), RoundedCornerShape(16.dp)).clickable { add(contact.number) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Avatar(contact.name)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(contact.name, fontSize = 13.sp, color = Color(0xFF1F1D1A))
+                                Text(contact.number, fontSize = 11.sp, color = Color(0xFF6B655D))
+                            }
+                            Icon(Icons.Default.Call, null, tint = Color(0xFF6B655D), modifier = Modifier.size(17.dp))
+                        }
+                    }
+                }
+            }
+        }
+        val keys = listOf("1" to "", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "*" to "", "0" to "+", "#" to "")
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            keys.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
+                    row.forEach { (digit, letters) -> GlassKey(digit, letters, { add(digit) }, hazeState) }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier.size(84.dp).clip(CircleShape)
+                .hazeEffect(state = hazeState, style = HazeStyle(Color(0xFF28B478).copy(alpha = .32f), HazeTint(Color(0xFF28B478).copy(alpha = .40f)), 24.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF4CD99A), Color(0xFF16A66B)))).border(1.2.dp, Color.White.copy(alpha = .85f), CircleShape)
+                .clickable { call() },
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Default.Call, "Call", tint = Color.White, modifier = Modifier.size(32.dp)) }
+    }
+}
+
+@Composable
+private fun GlassKey(n: String, letters: String, click: () -> Unit, hazeState: HazeState) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) .92f else 1f, label = "key-press")
+    Column(
+        Modifier.size(78.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
+            .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .14f), HazeTint(Color.White.copy(alpha = .28f)), 26.dp))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .14f))))
+            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .50f))), CircleShape)
+            .clickable(interactionSource = interaction, indication = null) { click() },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+    ) {
+        Text(n, fontSize = 30.sp, color = Color(0xFF1F1D1A))
+        if (letters.isNotEmpty()) Text(letters, fontSize = 9.sp, color = Color(0xFF6B655D), letterSpacing = 1.4.sp)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun RecentsPage(
+    recents: List<RecentCall>, blockedNumbers: Set<String>, spamNumbers: Set<String>, search: String,
+    onSearchChange: (String) -> Unit, hazeState: HazeState, onCall: (String) -> Unit, onMessage: (String) -> Unit,
+    onCopy: (String) -> Unit, onDeleteGroup: (GroupedRecentCall) -> Unit, onBlock: (String) -> Unit,
+    onMarkSpam: (String) -> Unit, onOpenHistory: (GroupedRecentCall) -> Unit
+) {
+    var filter by remember { mutableStateOf(RecentsFilter.Recents) }
+    var expandedKey by remember { mutableStateOf<String?>(null) }
+    val grouped = remember(recents, blockedNumbers, spamNumbers, filter, search) {
+        recents.filter { item ->
+            val matchesFilter = when (filter) {
+                RecentsFilter.Recents -> true
+                RecentsFilter.Missed -> item.type == "Missed"
+                RecentsFilter.Blocked -> blockedNumbers.contains(item.number) || item.type == "Blocked"
+                RecentsFilter.Spam -> spamNumbers.contains(item.number) || item.type == "Spam"
+            }
+            val matchesSearch = search.isBlank() || item.name.contains(search, true) || item.number.contains(search)
+            matchesFilter && matchesSearch
+        }.groupBy { it.number.ifBlank { it.name } }.map { (key, list) ->
+            val sorted = list.sortedByDescending { it.date }
+            val first = sorted.first()
+            GroupedRecentCall(key, first.name.ifBlank { first.number }, first.number, first.type, first.date, sorted)
+        }.sortedByDescending { it.latestDate }
+    }
+    Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
+        Text("Recents", fontSize = 28.sp, color = Color(0xFF1F1D1A))
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RecentsFilter.entries.forEach { f ->
+                val selected = f == filter
+                Box(Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = if (selected) .70f else .35f))
+                    .border(1.dp, Color.White.copy(alpha = if (selected) .95f else .65f), RoundedCornerShape(50)).clickable { filter = f }.padding(horizontal = 14.dp, vertical = 7.dp)) {
+                    Text(f.label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = Color(0xFF1F1D1A))
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(value = search, onValueChange = onSearchChange, placeholder = { Text("Search recent calls") }, singleLine = true, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(grouped, key = { it.key }) { group ->
+                var menuOpen by remember { mutableStateOf(false) }
+                val isExpanded = expandedKey == group.key
+                SwipeActionGlassCard(hazeState, { onCall(group.number) }, { onMessage(group.number) }, { expandedKey = if (isExpanded) null else group.key }, { menuOpen = true }) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Avatar(group.name); Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(group.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF1F1D1A))
+                                    if (group.count > 1) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("(${group.count})", fontSize = 12.sp, color = Color(0xFF6B655D), modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .55f)).padding(horizontal = 6.dp, vertical = 1.dp))
+                                    }
+                                }
+                                Text("${group.number} · ${group.latestType}", fontSize = 12.sp, color = Color(0xFF6B655D))
+                            }
+                            Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(group.latestDate)), fontSize = 11.sp, color = Color(0xFF6B655D))
+                        }
+                        AnimatedVisibility(isExpanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                HorizontalDivider(color = Color.White.copy(alpha = .6f))
+                                group.entries.drop(1).take(4).forEach { entry ->
+                                    Text("${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.date))} · ${entry.type}", fontSize = 12.sp, color = Color(0xFF4A4640))
+                                }
+                                group.recordingDuration?.let { dur ->
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .55f)).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFF1F9E68)); Spacer(Modifier.width(6.dp)); Text("Recording", fontSize = 12.sp) }
+                                        Text(dur, fontSize = 12.sp, color = Color(0xFF6B655D))
+                                    }
+                                }
+                            }
+                        }
+                        DropdownMenu(menuOpen, { menuOpen = false }) {
+                            DropdownMenuItem(text = { Text("Delete", color = Color(0xFFD14343)) }, onClick = { menuOpen = false; onDeleteGroup(group) })
+                            DropdownMenuItem(text = { Text("Copy Number") }, onClick = { menuOpen = false; onCopy(group.number) })
+                            DropdownMenuItem(text = { Text("Block") }, onClick = { menuOpen = false; onBlock(group.number) })
+                            DropdownMenuItem(text = { Text("History") }, onClick = { menuOpen = false; onOpenHistory(group) })
+                            DropdownMenuItem(text = { Text("Mark Spam") }, onClick = { menuOpen = false; onMarkSpam(group.number) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ContactsPage(
+    contacts: List<PhoneContact>, search: String, onSearchChange: (String) -> Unit, hazeState: HazeState,
+    askPermissions: () -> Unit, onCall: (String) -> Unit, onMessage: (String) -> Unit, onCopy: (String) -> Unit,
+    onEditContact: (PhoneContact) -> Unit, onDeleteContact: (PhoneContact) -> Unit, onBlock: (String) -> Unit
+) {
+    var editing by remember { mutableStateOf<PhoneContact?>(null) }
+    var historyContact by remember { mutableStateOf<PhoneContact?>(null) }
+    val filtered = remember(contacts, search) { contacts.filter { search.isBlank() || it.name.contains(search, true) || it.number.contains(search) } }
+    Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Contacts", fontSize = 28.sp, color = Color(0xFF1F1D1A))
+            if (contacts.isEmpty()) TextButton(onClick = askPermissions) { Text("Grant Access") }
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(value = search, onValueChange = onSearchChange, placeholder = { Text("Search contacts") }, singleLine = true, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(filtered, key = { it.id }) { contact ->
+                var menuOpen by remember { mutableStateOf(false) }
+                SwipeActionGlassCard(hazeState, { onCall(contact.number) }, { onMessage(contact.number) }, { editing = contact }, { menuOpen = true }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(contact.name); Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) { Text(contact.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF1F1D1A)); Text(contact.number, fontSize = 12.sp, color = Color(0xFF6B655D)) }
+                    }
+                    DropdownMenu(menuOpen, { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Delete", color = Color(0xFFD14343)) }, onClick = { menuOpen = false; onDeleteContact(contact) })
+                        DropdownMenuItem(text = { Text("Copy Number") }, onClick = { menuOpen = false; onCopy(contact.number) })
+                        DropdownMenuItem(text = { Text("Block") }, onClick = { menuOpen = false; onBlock(contact.number) })
+                        DropdownMenuItem(text = { Text("History") }, onClick = { menuOpen = false; historyContact = contact })
+                    }
+                }
+            }
+        }
+    }
+    editing?.let { current ->
+        var nameInput by remember(current.id) { mutableStateOf(current.name) }
+        var numberInput by remember(current.id) { mutableStateOf(current.number) }
+        AlertDialog({ editing = null }, title = { Text("Edit Contact") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(nameInput, { nameInput = it }, label = { Text("Name") }); OutlinedTextField(numberInput, { numberInput = it }, label = { Text("Number") }) } },
+            confirmButton = { TextButton({ onEditContact(current.copy(name = nameInput.trim(), number = numberInput.trim())); editing = null }) { Text("Save") } },
+            dismissButton = { TextButton({ editing = null }) { Text("Cancel") } })
+    }
+    historyContact?.let { c -> AlertDialog({ historyContact = null }, title = { Text(c.name) }, text = { Text("Number: ${c.number}") }, confirmButton = { TextButton({ historyContact = null }) { Text("Close") } }) }
+}
+
+@Composable
+internal fun SearchPage(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    contacts: List<PhoneContact>,
+    recents: List<RecentCall>,
+    hazeState: HazeState,
+    onCall: (String) -> Unit,
+    onMessage: (String) -> Unit
+) {
+    val matchedContacts = remember(query, contacts) {
+        if (query.isBlank()) contacts else contacts.filter {
+            it.name.contains(query, true) || it.number.contains(query)
+        }
+    }
+    val matchedRecents = remember(query, recents) {
+        if (query.isBlank()) recents else recents.filter {
+            it.name.contains(query, true) ||
+                it.number.contains(query) ||
+                it.type.contains(query, true)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
+        Text("Search", fontSize = 28.sp, color = Color(0xFF1F1D1A))
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = { Text("Search contacts, numbers, history...") },
+            singleLine = true,
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (matchedContacts.isNotEmpty()) {
+                item { Text("Contacts (${matchedContacts.size})", fontSize = 13.sp, color = Color(0xFF6B655D)) }
+                items(matchedContacts, key = { "c_${it.id}" }) { c ->
+                    SwipeActionGlassCard(
+                        hazeState = hazeState,
+                        onSwipeLeftToRight = { onCall(c.number) },
+                        onSwipeRightToLeft = { onMessage(c.number) },
+                        onClick = { onCall(c.number) }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Avatar(c.name)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(c.name, fontSize = 15.sp, color = Color(0xFF1F1D1A))
+                                Text(c.number, fontSize = 12.sp, color = Color(0xFF6B655D))
+                            }
+                        }
+                    }
+                }
+            }
+            if (matchedRecents.isNotEmpty()) {
+                item { Text("Recents (${matchedRecents.size})", fontSize = 13.sp, color = Color(0xFF6B655D)) }
+                items(matchedRecents, key = { "r_${it.id}" }) { r ->
+                    SwipeActionGlassCard(
+                        hazeState = hazeState,
+                        onSwipeLeftToRight = { onCall(r.number) },
+                        onSwipeRightToLeft = { onMessage(r.number) },
+                        onClick = { onCall(r.number) }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Avatar(r.name)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(r.name, fontSize = 15.sp, color = Color(0xFF1F1D1A))
+                                Text("${r.number} · ${r.type}", fontSize = 12.sp, color = Color(0xFF6B655D))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SettingsSheet(onClose: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF6F2EA))
+            .statusBarsPadding()
+            .padding(20.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Settings", fontSize = 24.sp, color = Color(0xFF1F1D1A))
+            IconButton(onClick = onClose) {
+                Icon(Icons.Default.Close, "Close")
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("OBSIDIAN Liquid Glass Dialer", color = Color(0xFF6B655D))
+    }
+}
