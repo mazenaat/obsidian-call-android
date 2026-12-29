@@ -30,7 +30,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +46,6 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 internal val LocalObsidianDark = staticCompositionLocalOf { false }
@@ -200,7 +198,6 @@ internal fun LiquidDock(
         val targetOffsetPx = insetPx + tabWidthPx * selectedIndex
         val lensOffset = remember(tabWidthPx) { Animatable(targetOffsetPx) }
         var dragging by remember { mutableStateOf(false) }
-        val scope = rememberCoroutineScope()
 
         LaunchedEffect(targetOffsetPx, dragging) {
             if (!dragging) {
@@ -224,10 +221,7 @@ internal fun LiquidDock(
                 .background(if (LocalObsidianDark.current) Color(0xFF252321) else Color(0xFFECE7DE))
                 .pointerInput(tabWidthPx, slotCount) {
                     detectHorizontalDragGestures(
-                        onDragStart = {
-                            dragging = true
-                            scope.launch { lensOffset.stop() }
-                        },
+                        onDragStart = { dragging = true },
                         onDragCancel = { dragging = false },
                         onDragEnd = {
                             val index = ((lensOffset.value - insetPx + tabWidthPx / 2f) / tabWidthPx)
