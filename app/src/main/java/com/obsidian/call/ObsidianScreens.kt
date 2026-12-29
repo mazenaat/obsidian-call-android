@@ -306,14 +306,15 @@ internal fun RecentsPage(
                 }
                 items(dayGroups, key = { "${day}_${it.key}" }) { group ->
                     var menuOpen by remember { mutableStateOf(false) }
-                    val isExpanded = expandedKey == "\${day}_\${group.key}"
+                    val groupKey = "${day}_${group.key}"
+                    val isExpanded = expandedKey == groupKey
                     val isBlocked = blockedNumbers.contains(group.number)
                     val missed = group.latestType == "Missed"
                     SwipeActionGlassCard(
                         hazeState,
                         { onCall(group.number) },
                         { onMessage(group.number) },
-                        { expandedKey = if (isExpanded) null else "\${day}_\${group.key}" },
+                        { expandedKey = if (isExpanded) null else groupKey },
                         { menuOpen = !menuOpen }
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
