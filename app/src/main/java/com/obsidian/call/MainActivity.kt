@@ -23,6 +23,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.isSystemInDarkTheme
+import androidx.compose.material.icons.filled.Search
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +57,8 @@ private fun ObsidianNativeApp() {
     var recents by remember { mutableStateOf(emptyList<RecentCall>()) }
     var refresh by remember { mutableIntStateOf(0) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var themeMode by remember { mutableStateOf(ThemeMode.System) }
+    val isDark = when (themeMode) { ThemeMode.System -> isSystemInDarkTheme(); ThemeMode.Light -> false; ThemeMode.Dark -> true }
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
     LaunchedEffect(refresh) {
@@ -56,12 +66,12 @@ private fun ObsidianNativeApp() {
         if (hasPermission(context, Manifest.permission.READ_CALL_LOG)) recents = readRecents(context)
     }
 
-    MaterialTheme(colorScheme = lightColorScheme()) {
-        val askPermissions = {
-            permissions.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.CALL_PHONE))
+    MaterialTheme(colorScheme = if (isDark) darkColorScheme() else lightColorScheme()) {
+        CompositionLocalProvider(LocalObsidianDark provides isDark) {
+            val askPermissions = { permissions.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.CALL_PHONE)) }
+            if (settingsOpen) SettingsSheet({ settingsOpen = false }, themeMode, { themeMode = it })
+            else MainShell(contacts, { contacts = it }, recents, { recents = it }, askPermissions, isDark) { settingsOpen = true }
         }
-        if (settingsOpen) SettingsSheet { settingsOpen = false }
-        else MainShell(contacts, { contacts = it }, recents, { recents = it }, askPermissions) { settingsOpen = true }
     }
 }
 
@@ -69,7 +79,7 @@ private fun ObsidianNativeApp() {
 private fun MainShell(
     contacts: List<PhoneContact>, onContactsChange: (List<PhoneContact>) -> Unit,
     recents: List<RecentCall>, onRecentsChange: (List<RecentCall>) -> Unit,
-    askPermissions: () -> Unit, openSettings: () -> Unit
+    askPermissions: () -> Unit, isDark: Boolean, openSettings: () -> Unit
 ) {
     val context = LocalContext.current
     var screen by remember { mutableStateOf(Screen.Dialpad) }
@@ -110,7 +120,7 @@ private fun MainShell(
     }
 
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
-        ObsidianBackdrop(hazeState)
+        ObsidianBackdrop(hazeState, isDark)
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             Row(
                 Modifier.fillMaxWidth().height(54.dp),
@@ -133,7 +143,8 @@ private fun MainShell(
                     { if (number.isNotEmpty()) number = number.dropLast(1) },
                     { call(number) },
                     hazeState,
-                    search
+                    "",
+                    { selected -> number = selected }
                 )
 
                 Screen.Recents -> RecentsPage(
@@ -180,11 +191,11 @@ private fun MainShell(
 
         if (searchOpen) {
             Surface(
-                modifier = Modifier.align(Alignment.BottomCenter).imePadding()
+                modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding()
                     .fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-                color = Color.White.copy(alpha = .82f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .95f)),
+                color = if (isDark) Color(0xFF262320).copy(alpha = .92f) else Color.White.copy(alpha = .82f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = if (isDark) .22f else .95f)),
                 shadowElevation = 8.dp
             ) {
                 Row(
@@ -195,12 +206,14 @@ private fun MainShell(
                         value = search,
                         onValueChange = { search = it },
                         modifier = Modifier.weight(1f).focusRequester(searchFocus),
-                        placeholder = { Text("Search this page") },
+                        placeholder = { Text("Search this page", color = if (isDark) Color(0xFFB8B0A5) else Color(0xFF6B655D)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
                             unfocusedContainerColor = Color.Transparent,
+                            focusedTextColor = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A),
+                            unfocusedTextColor = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A),
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent
                         )
@@ -212,13 +225,16 @@ private fun MainShell(
                 }
             }
         } else {
-            LiquidDock(
-                screen,
-                { screen = it; search = "" },
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
-                hazeState,
-                { search = ""; searchOpen = true }
-            )
+            Box(Modifier.align(Alignment.BottomCenter)) {
+                LiquidDock(screen, { screen = it; search = ""; searchOpen = false }, Modifier.navigationBarsPadding(), hazeState, { search = ""; searchOpen = true }, showSearch = false)
+            }
+            if (screen == Screen.Recents || screen == Screen.Contacts) {
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = 26.dp, bottom = 92.dp).size(54.dp).clip(CircleShape)
+                    .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .18f), HazeTint(Color.White.copy(alpha = .32f)), 22.dp))
+                    .background(Color.White.copy(alpha = if (isDark) .12f else .52f)).clickable { search = ""; searchOpen = true }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Search, "Search this page", tint = if (isDark) Color(0xFFF1ECE4) else Color(0xFF6B655D))
+                }
+            }
         }
 
         historyTarget?.let { group ->
