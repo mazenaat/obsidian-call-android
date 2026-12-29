@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -97,15 +100,38 @@ private fun MainShell(
         val action = if (has(context, Manifest.permission.CALL_PHONE)) Intent.ACTION_CALL else Intent.ACTION_DIAL
         context.startActivity(Intent(action, Uri.parse("tel:${Uri.encode(n)}")))
     }
-    Box(Modifier.fillMaxSize().background(scheme.background).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(Color(0xFFF6F2EA)).statusBarsPadding()) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x55E6B89C), Color.Transparent),
+                    center = Offset(size.width * 0.82f, size.height * 0.43f),
+                    radius = size.width * 0.78f
+                )
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x55E9D3B4), Color.Transparent),
+                    center = Offset(size.width * 0.12f, size.height * 0.62f),
+                    radius = size.width * 0.72f
+                )
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x44BFD8D5), Color.Transparent),
+                    center = Offset(size.width * 0.76f, size.height * 0.82f),
+                    radius = size.width * 0.58f
+                )
+            )
+        }
         Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
             Row(
                 Modifier.fillMaxWidth().height(54.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("OBSIDIAN", color = scheme.onBackground.copy(alpha = .72f), fontSize = 12.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Medium)
-                IconButton(onClick = openSettings) { Icon(Icons.Default.Settings, "Settings", tint = scheme.onBackground.copy(alpha = .8f)) }
+                Text("OBSIDIAN", color = Color(0xFF4A4640), fontSize = 15.sp, letterSpacing = 2.5.sp, fontWeight = FontWeight.Medium)
+                IconButton(onClick = openSettings) { Icon(Icons.Default.Settings, "Settings", tint = Color(0xFF6B655D)) }
             }
             when (screen) {
                 Screen.Dialpad -> Dialpad(number, contacts, { number += it }, { if (number.isNotEmpty()) number = number.dropLast(1) }, { call(number) }, scheme)
@@ -147,10 +173,10 @@ private fun Dialpad(
                         Text(
                             text = number,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                            color = c.onBackground,
+                            color = Color(0xFF1E1D1A),
                             fontSize = if (number.length > 13) 25.sp else 34.sp,
-                            fontWeight = FontWeight.Light,
-                            textAlign = TextAlign.Center,
+                            fontWeight = FontWeight.Normal,
+                            textAlign = TextAlign.Start,
                             letterSpacing = 1.sp,
                             maxLines = 1
                         )
@@ -159,8 +185,9 @@ private fun Dialpad(
                 if (number.isNotEmpty()) {
                     Box(
                         Modifier.size(40.dp).clip(CircleShape)
-                            .background(c.surface.copy(alpha = .72f))
-                            .border(1.dp, c.onSurface.copy(alpha = .16f), CircleShape)
+                            .shadow(5.dp, CircleShape)
+                            .background(Color.White.copy(alpha = .48f))
+                            .border(1.dp, Color.White.copy(alpha = .82f), CircleShape)
                             .clickable { del() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -183,20 +210,22 @@ private fun Dialpad(
             "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
             "*" to "", "0" to "+", "#" to ""
         )
-        keys.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (digit, letters) ->
-                    GlassKey(digit, letters, { add(digit) }, Modifier.weight(1f), c)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            keys.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { (digit, letters) ->
+                        GlassKey(digit, letters, { add(digit) }, Modifier.weight(1f), c)
+                    }
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
         Box(
-            Modifier.size(78.dp)
-                .shadow(12.dp, CircleShape)
+            Modifier.size(82.dp)
+                .shadow(14.dp, CircleShape)
                 .clip(CircleShape)
-                .background(Color(0xFF20B86A))
-                .border(1.dp, Color.White.copy(alpha = .38f), CircleShape)
+                .background(Brush.verticalGradient(listOf(Color(0xFF4CD99A), Color(0xFF16A66B))))
+                .border(1.2.dp, Color.White.copy(alpha = .78f), CircleShape)
                 .clickable { call() },
             contentAlignment = Alignment.Center
         ) {
@@ -207,22 +236,26 @@ private fun Dialpad(
 
 @Composable
 private fun GlassKey(n: String, letters: String, click: () -> Unit, modifier: Modifier, c: ColorScheme) {
-    Box(modifier.height(76.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.height(94.dp), contentAlignment = Alignment.Center) {
         val interaction = remember { MutableInteractionSource() }
         val pressed by interaction.collectIsPressedAsState()
         val scale by animateFloatAsState(if (pressed) .91f else 1f, label = "key-press")
         Column(
-            Modifier.size(66.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-                .shadow(if (pressed) 2.dp else 5.dp, CircleShape)
+            Modifier.size(84.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                .shadow(if (pressed) 3.dp else 9.dp, CircleShape)
                 .clip(CircleShape)
-                .background(c.surface.copy(alpha = if (c.surface == Color.White) .58f else .34f))
-                .border(1.dp, c.onSurface.copy(alpha = if (pressed) .24f else .12f), CircleShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = .76f), Color.White.copy(alpha = .38f))
+                    )
+                )
+                .border(1.dp, Color.White.copy(alpha = if (pressed) .68f else .92f), CircleShape)
                 .clickable(interactionSource = interaction, indication = null) { click() },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(n, fontSize = 32.sp, color = c.onSurface, fontWeight = FontWeight.Light)
-            if (letters.isNotEmpty()) Text(letters, fontSize = 8.sp, color = c.onSurface.copy(alpha = .62f), letterSpacing = 1.8.sp)
+            Text(n, fontSize = 32.sp, color = Color(0xFF1F1D1A), fontWeight = FontWeight.Medium)
+            if (letters.isNotEmpty()) Text(letters, fontSize = 10.sp, color = Color(0xFF6B655D), letterSpacing = .7.sp)
         }
     }
 }
@@ -264,14 +297,15 @@ private fun LiquidDock(active: Screen, on: (Screen) -> Unit, mod: Modifier, c: C
         )
         Box(
             Modifier.fillMaxSize().clip(CircleShape)
-                .background(c.surface.copy(alpha = .78f))
-                .border(1.dp, c.onSurface.copy(alpha = .14f), CircleShape)
+                .shadow(9.dp, CircleShape)
+                .background(Color.White.copy(alpha = .48f))
+                .border(1.dp, Color.White.copy(alpha = .86f), CircleShape)
         )
         Box(
             Modifier.offset(x = lensOffset).width(lensWidth).fillMaxHeight().padding(vertical = 5.dp)
                 .shadow(7.dp, CircleShape).clip(CircleShape)
-                .background(c.primary.copy(alpha = .22f))
-                .border(1.dp, c.primary.copy(alpha = .48f), CircleShape)
+                .background(Color.White.copy(alpha = .62f))
+                .border(1.dp, Color.White.copy(alpha = .92f), CircleShape)
         )
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEach { (screen, icon) ->
@@ -286,7 +320,7 @@ private fun LiquidDock(active: Screen, on: (Screen) -> Unit, mod: Modifier, c: C
                     Icon(
                         icon,
                         screen.name,
-                        tint = if (active == screen) c.primary else c.onSurfaceVariant,
+                        tint = if (active == screen) Color(0xFF4A4640) else Color(0xFF777168),
                         modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.size(24.dp)
                     )
                 }
