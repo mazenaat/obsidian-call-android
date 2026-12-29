@@ -194,7 +194,6 @@ private fun MainShell(
     var number by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
-    val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var searchFocused by remember { mutableStateOf(false) }
     LaunchedEffect(searchOpen) {
