@@ -67,8 +67,7 @@ import java.util.Date
 @OptIn(ExperimentalFoundationApi::class)
 internal fun DialpadPage(
     number: String,
-    contacts: List<PhoneContact>,
-    recents: List<RecentCall>,
+    suggestionSource: List<DialSuggestion>,
     hapticsEnabled: Boolean,
     add: (String) -> Unit,
     del: () -> Unit,
@@ -79,25 +78,12 @@ internal fun DialpadPage(
     clearAll: () -> Unit
 ) {
     val digits = number.filter(Char::isDigit)
-    val suggestions = remember(number, contacts, recents, searchQuery) {
-        if (digits.isBlank()) emptyList() else {
-            val all = contacts.map { it.name to it.number } + recents.map { it.name to it.number }
-            all.filter { it.second.filter(Char::isDigit).startsWith(digits) }
-                .groupBy { it.second.filter(Char::isDigit) }
-                .map { (normalized, rows) ->
-                    val recentRows = recents.filter { it.number.filter(Char::isDigit) == normalized }
-                    DialSuggestion(
-                        name = rows.firstOrNull { it.first.isNotBlank() }?.first ?: normalized,
-                        number = rows.firstOrNull()?.second ?: normalized,
-                        callCount = recentRows.size,
-                        lastUsed = recentRows.maxOfOrNull { it.date } ?: 0L
-                    )
-                }
-                .sortedWith(compareByDescending<DialSuggestion> { it.callCount }
-                    .thenByDescending { it.lastUsed }
-                    .thenBy { it.name.lowercase() })
-                .take(4)
-        }
+    val suggestions = remember(number, suggestionSource, searchQuery) {
+        if (digits.isBlank()) emptyList() else suggestionSource
+            .asSequence()
+            .filter { it.number.filter(Char::isDigit).startsWith(digits) }
+            .take(4)
+            .toList()
     }
     val ghostSuffix = suggestions.firstOrNull()?.number?.filter(Char::isDigit)?.let { candidate ->
         if (candidate.startsWith(digits) && candidate.length > digits.length) candidate.substring(digits.length) else null
