@@ -202,7 +202,7 @@ private fun GlassKey(
             .background(Brush.verticalGradient(if (LocalObsidianDark.current) listOf(Color(0xFF38332D).copy(alpha = .82f), Color(0xFF242220).copy(alpha = .90f)) else listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .14f))))
             .border(1.dp, Brush.linearGradient(if (LocalObsidianDark.current) listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .18f)) else listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .50f))), keyShape)
             .clickable(interactionSource = interaction, indication = null) {
-                haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 click()
             },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
