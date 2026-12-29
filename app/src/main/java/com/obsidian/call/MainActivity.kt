@@ -390,29 +390,20 @@ private fun MainShell(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LiquidDock(
-                        screen,
-                        { screen = it; search = ""; searchOpen = false },
-                        Modifier.weight(1f).graphicsLayer {
-                            val scale = if (screen == Screen.Recents) .96f else 1f
-                            scaleX = scale
-                            scaleY = scale
+                        active = screen,
+                        onSelect = { selected ->
+                            screen = selected
+                            search = ""
+                            searchOpen = false
                         },
-                        hazeState,
-                        {},
-                        showSearch = false
+                        modifier = Modifier.weight(1f),
+                        hazeState = hazeState,
+                        onSearch = {
+                            search = ""
+                            searchOpen = true
+                        },
+                        showSearch = true
                     )
-                    if (screen == Screen.Recents || screen == Screen.Contacts) {
-                        Spacer(Modifier.width(10.dp))
-                        Box(
-                            Modifier.size(68.dp).clip(CircleShape)
-                                .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .18f), HazeTint(Color.White.copy(alpha = .32f)), 22.dp))
-                                .background(if (isDark) Color(0xFF252321).copy(alpha = .86f) else Color.White.copy(alpha = .48f))
-                                .clickable { search = ""; searchOpen = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Search, "Search this page", tint = if (isDark) Color(0xFFF1ECE4) else Color(0xFF6B655D))
-                        }
-                    }
                 }
             }
         }
