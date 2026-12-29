@@ -236,11 +236,12 @@ internal fun RecentsPage(
     recents: List<RecentCall>, blockedNumbers: Set<String>, spamNumbers: Set<String>, search: String,
     onSearchChange: (String) -> Unit, hazeState: HazeState, onCall: (String) -> Unit, onMessage: (String) -> Unit,
     onCopy: (String) -> Unit, onDeleteGroup: (GroupedRecentCall) -> Unit, onBlock: (String) -> Unit,
-    onMarkSpam: (String) -> Unit, onOpenHistory: (GroupedRecentCall) -> Unit
+    onMarkSpam: (String) -> Unit, onOpenHistory: (GroupedRecentCall) -> Unit,
+    onUnblock: (String) -> Unit, showCallCounts: Boolean
 ) {
     var filter by remember { mutableStateOf(RecentsFilter.Recents) }
     var expandedKey by remember { mutableStateOf<String?>(null) }
-    val grouped = remember(recents, blockedNumbers, spamNumbers, filter, search) {
+    val visibleCalls = remember(recents, blockedNumbers, spamNumbers, filter, search) {
         recents.filter { item ->
             val matchesFilter = when (filter) {
                 RecentsFilter.Recents -> true
@@ -250,62 +251,148 @@ internal fun RecentsPage(
             }
             val matchesSearch = search.isBlank() || item.name.contains(search, true) || item.number.contains(search)
             matchesFilter && matchesSearch
-        }.groupBy { it.number.ifBlank { it.name } }.map { (key, list) ->
-            val sorted = list.sortedByDescending { it.date }
-            val first = sorted.first()
-            GroupedRecentCall(key, first.name.ifBlank { first.number }, first.number, first.type, first.date, sorted)
-        }.sortedByDescending { it.latestDate }
+        }
+    }
+    val byDay = remember(visibleCalls) {
+        visibleCalls.groupBy { call ->
+            java.util.Calendar.getInstance().apply {
+                timeInMillis = call.date
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }.toSortedMap(compareByDescending<Long> { it })
     }
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
-        Text("Recents", fontSize = 28.sp, color = obsidianPrimary())
-        Spacer(Modifier.height(10.dp))
+        Text("Recents", fontSize = 34.sp, fontWeight = FontWeight.SemiBold, color = obsidianPrimary())
+        Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RecentsFilter.entries.forEach { f ->
                 val selected = f == filter
-                Box(Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = if (selected) .70f else .35f))
-                    .border(1.dp, Color.White.copy(alpha = if (selected) .95f else .65f), RoundedCornerShape(50)).clickable { filter = f }.padding(horizontal = 14.dp, vertical = 7.dp)) {
-                    Text(f.label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = obsidianPrimary())
+                Box(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(if (selected) {
+                            if (LocalObsidianDark.current) Color(0xFF494239) else Color(0xFFE1D8C9)
+                        } else {
+                            if (LocalObsidianDark.current) Color(0xFF211F1C) else Color(0xFFECE7DE)
+                        })
+                        .clickable { filter = f }
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                ) {
+                    Text(f.label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, color = obsidianPrimary())
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(grouped, key = { it.key }) { group ->
-                var menuOpen by remember { mutableStateOf(false) }
-                val isExpanded = expandedKey == group.key
-                SwipeActionGlassCard(hazeState, { onCall(group.number) }, { onMessage(group.number) }, { expandedKey = if (isExpanded) null else group.key }, { menuOpen = true }) {
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Avatar(group.name); Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(group.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = obsidianPrimary())
-                                    if (group.count > 1) {
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("(${group.count})", fontSize = 12.sp, color = obsidianSecondary(), modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = if (LocalObsidianDark.current) .12f else .55f)).padding(horizontal = 6.dp, vertical = 1.dp))
-                                    }
-                                }
-                                Text("${group.number} · ${group.latestType}", fontSize = 12.sp, color = obsidianSecondary())
-                            }
-                            Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(group.latestDate)), fontSize = 11.sp, color = obsidianSecondary())
-                        }
-                        AnimatedVisibility(isExpanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                HorizontalDivider(color = Color.White.copy(alpha = if (LocalObsidianDark.current) .18f else .6f))
-                                group.entries.drop(1).take(4).forEach { entry ->
-                                    Text("${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.date))} · ${entry.type}", fontSize = 12.sp, color = obsidianSecondary())
-                                }
-                                group.recordingDuration?.let { dur ->
-                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = if (LocalObsidianDark.current) .12f else .55f)).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFF1F9E68)); Spacer(Modifier.width(6.dp)); Text("Recording", fontSize = 12.sp) }
-                                        Text(dur, fontSize = 12.sp, color = obsidianSecondary())
-                                    }
-                                }
-                            }
-                        }
-                        if (menuOpen) GlassContextMenu(group.name, { menuOpen = false }, listOf("Delete" to { menuOpen = false; onDeleteGroup(group) }, "Copy Number" to { menuOpen = false; onCopy(group.number) }, "Block" to { menuOpen = false; onBlock(group.number) }, "History" to { menuOpen = false; onOpenHistory(group) }))
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
+            byDay.forEach { (day, dayCalls) ->
+                val dayGroups = dayCalls.groupBy { it.number.ifBlank { it.name } }.map { (key, entries) ->
+                    val sorted = entries.sortedByDescending { it.date }
+                    val first = sorted.first()
+                    GroupedRecentCall(key, first.name.ifBlank { first.number }, first.number, first.type, first.date, sorted)
+                }.sortedByDescending { it.latestDate }
+                item(key = "day_$day") {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(daySectionLabel(day), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = obsidianSecondary())
+                        Spacer(Modifier.weight(1f))
+                        if (showCallCounts) Text("\${dayCalls.size} calls", fontSize = 12.sp, color = obsidianSecondary())
                     }
                 }
+                items(dayGroups, key = { "\${day}_\${it.key}" }) { group ->
+                    var menuOpen by remember { mutableStateOf(false) }
+                    val isExpanded = expandedKey == "\${day}_\${group.key}"
+                    val isBlocked = blockedNumbers.contains(group.number)
+                    val missed = group.latestType == "Missed"
+                    SwipeActionGlassCard(
+                        hazeState,
+                        { onCall(group.number) },
+                        { onMessage(group.number) },
+                        { expandedKey = if (isExpanded) null else "\${day}_\${group.key}" },
+                        { menuOpen = !menuOpen }
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Avatar(group.name)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(group.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (missed) Color(0xFFE35B5B) else obsidianPrimary(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        if (group.count > 1 && showCallCounts) {
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("×\${group.count}", fontSize = 11.sp, color = obsidianSecondary())
+                                        }
+                                        if (isBlocked) {
+                                            Spacer(Modifier.width(5.dp))
+                                            Icon(Icons.Default.Block, "Blocked", tint = Color(0xFFE35B5B), modifier = Modifier.size(14.dp))
+                                        }
+                                    }
+                                    Text("\${group.number} · \${group.latestType}", fontSize = 12.sp, color = if (missed) Color(0xFFE35B5B) else obsidianSecondary())
+                                }
+                                Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(group.latestDate)), fontSize = 11.sp, color = obsidianSecondary())
+                                IconButton(onClick = { menuOpen = !menuOpen }, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Default.MoreHoriz, "Actions", tint = obsidianSecondary())
+                                }
+                            }
+                            AnimatedVisibility(isExpanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                                Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    HorizontalDivider(color = obsidianSecondary().copy(alpha = .20f))
+                                    group.entries.forEach { entry ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(entry.type, fontSize = 12.sp, color = if (entry.type == "Missed") Color(0xFFE35B5B) else obsidianSecondary())
+                                            Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.date)), fontSize = 11.sp, color = obsidianSecondary())
+                                        }
+                                    }
+                                }
+                            }
+                            AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                                InlineCardActions(
+                                    actions = listOf(
+                                        Triple("Call", Icons.Default.Call) { onCall(group.number) },
+                                        Triple("Message", Icons.Default.Sms) { onMessage(group.number) },
+                                        Triple("Copy", Icons.Default.ContentCopy) { onCopy(group.number) },
+                                        Triple(if (isBlocked) "Unblock" else "Block", if (isBlocked) Icons.Default.CheckCircle else Icons.Default.Block) { if (isBlocked) onUnblock(group.number) else onBlock(group.number) },
+                                        Triple("History", Icons.Default.History) { onOpenHistory(group) },
+                                        Triple("Delete", Icons.Default.Delete) { onDeleteGroup(group) }
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun daySectionLabel(timestamp: Long): String {
+    val target = java.util.Calendar.getInstance().apply { timeInMillis = timestamp }
+    val today = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val yesterday = today.clone() as java.util.Calendar
+    yesterday.add(java.util.Calendar.DAY_OF_YEAR, -1)
+    return when (target.timeInMillis) {
+        today.timeInMillis -> "Today"
+        yesterday.timeInMillis -> "Yesterday"
+        else -> DateFormat.getDateInstance(DateFormat.FULL).format(Date(timestamp))
+    }
+}
+
+@Composable
+private fun InlineCardActions(actions: List<Triple<String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>>) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        actions.forEach { (label, icon, action) ->
+            Row(
+                Modifier.clip(RoundedCornerShape(12.dp))
+                    .background(if (LocalObsidianDark.current) Color(0xFF38332D) else Color(0xFFE5DED2))
+                    .clickable { action() }
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(icon, contentDescription = label, tint = if (label == "Delete") Color(0xFFE35B5B) else obsidianSecondary(), modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(label, fontSize = 11.sp, color = if (label == "Delete") Color(0xFFE35B5B) else obsidianPrimary())
             }
         }
     }
