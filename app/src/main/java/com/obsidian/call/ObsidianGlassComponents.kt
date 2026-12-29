@@ -2,7 +2,6 @@ package com.obsidian.call
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -11,6 +10,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,7 +79,7 @@ internal fun Avatar(name: String) {
             .size(40.dp)
             .clip(CircleShape)
             .background(if (LocalObsidianDark.current) Color(0xFF39332D) else Color(0xFFF3DDD2).copy(alpha = .85f))
-            .border(0.8.dp, Color.White.copy(alpha = if (LocalObsidianDark.current) .22f else .85f), CircleShape),
+            ,
         contentAlignment = Alignment.Center
     ) {
         Text(initial, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = obsidianPrimary())
@@ -191,56 +195,62 @@ internal fun LiquidDock(
     )
 
     BoxWithConstraints(
-        modifier
-            .fillMaxWidth()
+        modifier.fillMaxWidth()
             .padding(horizontal = if (showSearch) 18.dp else 0.dp, vertical = 8.dp)
             .height(68.dp)
-            .pointerInput(active) {
-                var totalDrag = 0f
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        if (kotlin.math.abs(totalDrag) > 42f) {
-                            val index = tabs.indexOfFirst { it.first == active }.coerceAtLeast(0)
-                            val next = if (totalDrag < 0f) (index + 1).coerceAtMost(tabs.lastIndex) else (index - 1).coerceAtLeast(0)
-                            onSelect(tabs[next].first)
-                        }
-                        totalDrag = 0f
-                    },
-                    onHorizontalDrag = { _, amount -> totalDrag += amount }
-                )
-            }
     ) {
         val tabWidth = maxWidth / if (showSearch) 4 else 3
         val selectedIndex = tabs.indexOfFirst { it.first == active }.coerceAtLeast(0)
-        val lensOffset by animateDpAsState(
-            targetValue = tabWidth * selectedIndex + 5.dp,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMediumLow
-            ),
-            label = "dock-lens"
-        )
+        val density = LocalDensity.current
+        val tabWidthPx = with(density) { tabWidth.toPx() }
+        val targetOffsetPx = with(density) { (tabWidth * selectedIndex + 5.dp).toPx() }
+        var dragging by remember { mutableStateOf(false) }
+        val lensOffset = remember(tabWidthPx) { Animatable(targetOffsetPx) }
+        val scope = rememberCoroutineScope()
+
+        LaunchedEffect(targetOffsetPx) {
+            if (!dragging) lensOffset.animateTo(
+                targetOffsetPx,
+                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+            )
+        }
 
         Box(
             Modifier.fillMaxSize().clip(CircleShape)
                 .hazeEffect(
                     state = hazeState,
                     style = HazeStyle(
-                        backgroundColor = Color.White.copy(alpha = .18f),
-                        tint = HazeTint(Color.White.copy(alpha = .34f)),
-                        blurRadius = 26.dp
+                        backgroundColor = if (LocalObsidianDark.current) Color(0xFF242220) else Color(0xFFECE7DE),
+                        tint = HazeTint(Color.White.copy(alpha = .08f)),
+                        blurRadius = 20.dp
                     )
                 )
-                .background(if (LocalObsidianDark.current) Color(0xFF252321).copy(alpha = .86f) else Color.White.copy(alpha = .48f))
-                .border(1.dp, Color.White.copy(alpha = if (LocalObsidianDark.current) .22f else .86f), CircleShape)
+                .background(if (LocalObsidianDark.current) Color(0xFF252321) else Color(0xFFECE7DE))
+                .pointerInput(tabWidthPx, tabs) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragging = true },
+                        onDragCancel = { dragging = false },
+                        onDragEnd = {
+                            val index = ((lensOffset.value + tabWidthPx / 2f) / tabWidthPx).toInt().coerceIn(0, tabs.lastIndex)
+                            onSelect(tabs[index].first)
+                            dragging = false
+                        },
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            scope.launch {
+                                val maxOffset = size.width - tabWidthPx - with(density) { 5.dp.toPx() }
+                                lensOffset.snapTo((lensOffset.value + amount).coerceIn(with(density) { 5.dp.toPx() }, maxOffset))
+                            }
+                        }
+                    )
+                }
         )
 
         Box(
-            Modifier.offset(x = lensOffset)
+            Modifier.offset { IntOffset(lensOffset.value.roundToInt(), 0) }
                 .width(tabWidth - 10.dp).fillMaxHeight().padding(vertical = 5.dp)
                 .clip(CircleShape)
-                .background(if (LocalObsidianDark.current) Color(0xFF514A41).copy(alpha = .82f) else Color.White.copy(alpha = .68f))
-                .border(1.dp, Color.White.copy(alpha = .95f), CircleShape)
+                .background(if (LocalObsidianDark.current) Color(0xFF514A41) else Color(0xFFD4C9B8))
         )
 
         Row(Modifier.fillMaxSize()) {
