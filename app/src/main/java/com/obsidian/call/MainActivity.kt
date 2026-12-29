@@ -1,6 +1,7 @@
 package com.obsidian.call
 
 import android.Manifest
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -8,6 +9,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -55,6 +59,9 @@ import java.util.Date
 class MainActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
         setContent { ObsidianNativeApp() }
     }
 }
@@ -71,6 +78,19 @@ private fun ObsidianNativeApp() {
         mutableStateOf(runCatching { ThemeMode.valueOf(preferences.getString("theme_mode", "System") ?: "System") }.getOrDefault(ThemeMode.System))
     }
     val isDark = when (themeMode) { ThemeMode.System -> isSystemInDarkTheme(); ThemeMode.Light -> false; ThemeMode.Dark -> true }
+    var blockedNumbers by remember { mutableStateOf(preferences.getStringSet("blocked_numbers", emptySet())?.toSet() ?: emptySet()) }
+    var spamNumbers by remember { mutableStateOf(preferences.getStringSet("spam_numbers", emptySet())?.toSet() ?: emptySet()) }
+    var hapticsEnabled by remember { mutableStateOf(preferences.getBoolean("keypad_haptics", true)) }
+    var showCallCounts by remember { mutableStateOf(preferences.getBoolean("show_call_counts", true)) }
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as? Activity)?.window
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !isDark
+            controller.isAppearanceLightNavigationBars = !isDark
+        }
+    }
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
     LaunchedEffect(refresh) {
@@ -81,8 +101,24 @@ private fun ObsidianNativeApp() {
     MaterialTheme(colorScheme = if (isDark) darkColorScheme() else lightColorScheme()) {
         CompositionLocalProvider(LocalObsidianDark provides isDark) {
             val askPermissions = { permissions.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.CALL_PHONE)) }
-            if (settingsOpen) SettingsSheet({ settingsOpen = false }, themeMode, { mode -> themeMode = mode; preferences.edit().putString("theme_mode", mode.name).apply() })
-            else MainShell(contacts, { contacts = it }, recents, { recents = it }, askPermissions, isDark) { settingsOpen = true }
+            if (settingsOpen) SettingsSheet(
+                onClose = { settingsOpen = false },
+                themeMode = themeMode,
+                onThemeModeChange = { mode -> themeMode = mode; preferences.edit().putString("theme_mode", mode.name).apply() },
+                blockedNumbers = blockedNumbers,
+                onUnblock = { number -> blockedNumbers = blockedNumbers - number; preferences.edit().putStringSet("blocked_numbers", blockedNumbers).apply() },
+                hapticsEnabled = hapticsEnabled,
+                onHapticsChange = { enabled -> hapticsEnabled = enabled; preferences.edit().putBoolean("keypad_haptics", enabled).apply() },
+                showCallCounts = showCallCounts,
+                onShowCallCountsChange = { enabled -> showCallCounts = enabled; preferences.edit().putBoolean("show_call_counts", enabled).apply() }
+            )
+            else MainShell(
+                contacts, { contacts = it }, recents, { recents = it }, askPermissions, isDark,
+                blockedNumbers, { number -> blockedNumbers = blockedNumbers + number; preferences.edit().putStringSet("blocked_numbers", blockedNumbers).apply() },
+                { number -> blockedNumbers = blockedNumbers - number; preferences.edit().putStringSet("blocked_numbers", blockedNumbers).apply() },
+                spamNumbers, { number -> spamNumbers = spamNumbers + number; preferences.edit().putStringSet("spam_numbers", spamNumbers).apply() },
+                hapticsEnabled, showCallCounts
+            ) { settingsOpen = true }
         }
     }
 }
@@ -91,7 +127,10 @@ private fun ObsidianNativeApp() {
 private fun MainShell(
     contacts: List<PhoneContact>, onContactsChange: (List<PhoneContact>) -> Unit,
     recents: List<RecentCall>, onRecentsChange: (List<RecentCall>) -> Unit,
-    askPermissions: () -> Unit, isDark: Boolean, openSettings: () -> Unit
+    askPermissions: () -> Unit, isDark: Boolean,
+    blockedNumbers: Set<String>, onBlock: (String) -> Unit, onUnblock: (String) -> Unit,
+    spamNumbers: Set<String>, onMarkSpam: (String) -> Unit,
+    hapticsEnabled: Boolean, showCallCounts: Boolean, openSettings: () -> Unit
 ) {
     val context = LocalContext.current
     var screen by remember { mutableStateOf(Screen.Dialpad) }
@@ -100,16 +139,13 @@ private fun MainShell(
     var searchOpen by remember { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    var searchFocused by remember { mutableStateOf(false) }
     LaunchedEffect(searchOpen) {
-        if (searchOpen) {
-            searchFocus.requestFocus()
-            keyboard?.show()
-        } else {
+        if (!searchOpen) {
+            searchFocused = false
             keyboard?.hide()
         }
     }
-    var blockedNumbers by remember { mutableStateOf(setOf<String>()) }
-    var spamNumbers by remember { mutableStateOf(setOf<String>()) }
     var historyTarget by remember { mutableStateOf<GroupedRecentCall?>(null) }
     val hazeState = remember { HazeState() }
 
@@ -131,9 +167,9 @@ private fun MainShell(
             .setPrimaryClip(ClipData.newPlainText("Phone", raw))
     }
 
-    Box(Modifier.fillMaxSize().statusBarsPadding()) {
+    Box(Modifier.fillMaxSize()) {
         ObsidianBackdrop(hazeState, isDark)
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp)) {
             Row(
                 Modifier.fillMaxWidth().height(54.dp),
                 horizontalArrangement = Arrangement.Start,
@@ -152,6 +188,8 @@ private fun MainShell(
                 Screen.Dialpad -> DialpadPage(
                     number,
                     contacts,
+                    recents,
+                    hapticsEnabled,
                     { number += it },
                     { if (number.isNotEmpty()) number = number.dropLast(1) },
                     { call(number) },
@@ -162,6 +200,7 @@ private fun MainShell(
 
                 Screen.Recents -> RecentsPage(
                     recents,
+                    recents,
                     blockedNumbers,
                     spamNumbers,
                     search,
@@ -171,9 +210,11 @@ private fun MainShell(
                     ::message,
                     ::copyNumber,
                     { group -> onRecentsChange(recents.filterNot { it.number == group.number }) },
-                    { num -> blockedNumbers = blockedNumbers + num },
-                    { num -> spamNumbers = spamNumbers + num },
-                    { historyTarget = it }
+                    onBlock,
+                    { num -> onMarkSpam(num) },
+                    { historyTarget = it },
+                    onUnblock,
+                    showCallCounts
                 )
 
                 Screen.Contacts -> ContactsPage(
@@ -187,7 +228,9 @@ private fun MainShell(
                     ::copyNumber,
                     { updated -> onContactsChange(contacts.map { if (it.id == updated.id) updated else it }) },
                     { target -> onContactsChange(contacts.filterNot { it.id == target.id }) },
-                    { num -> blockedNumbers = blockedNumbers + num }
+                    blockedNumbers,
+                    onBlock,
+                    onUnblock
                 )
 
                 Screen.Search -> SearchPage(
@@ -210,7 +253,8 @@ private fun MainShell(
                 scaleOut(targetScale = .98f, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
         ) {
             Surface(
-                modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding()
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    .then(if (searchFocused) Modifier.imePadding() else Modifier)
                     .hazeEffect(state = hazeState, style = HazeStyle(if (isDark) Color(0xFF242220).copy(alpha = .48f) else Color.White.copy(alpha = .22f), HazeTint(Color.White.copy(alpha = if (isDark) .12f else .34f)), 26.dp))
                     .fillMaxWidth().animateContentSize(
                         animationSpec = spring(
@@ -230,10 +274,10 @@ private fun MainShell(
                     TextField(
                         value = search,
                         onValueChange = { search = it },
-                        modifier = Modifier.weight(1f).focusRequester(searchFocus),
+                        modifier = Modifier.weight(1f).focusRequester(searchFocus).onFocusChanged { searchFocused = it.isFocused },
                         placeholder = { Text("Search this page", color = if (isDark) Color(0xFFB8B0A5) else Color(0xFF6B655D)) },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Search),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
                             unfocusedContainerColor = Color.Transparent,
@@ -259,7 +303,10 @@ private fun MainShell(
                 LiquidDock(
                     screen,
                     { screen = it; search = ""; searchOpen = false },
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).graphicsLayer {
+                        val scale = if (screen == Screen.Recents) .96f else 1f
+                        scaleX = scale; scaleY = scale
+                    },
                     hazeState,
                     {},
                     showSearch = false
