@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [ "main" ]
   push:
-    branches: [ "main", "native-rebuild" ]
+    branches: [ "main", "native-rebuild", "feature/dialer-ux-refresh" ]
   workflow_dispatch:
 
 permissions:
