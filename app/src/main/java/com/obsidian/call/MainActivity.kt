@@ -20,7 +20,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.foundation.background
@@ -127,15 +127,16 @@ private fun MainShell(
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             Row(
                 Modifier.fillMaxWidth().height(54.dp),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.Default.Settings,
-                    "Settings",
-                    tint = if (isDark) Color(0xFFB8B0A5) else Color(0xFF6B655D),
-                    modifier = Modifier.clickable { openSettings() }
-                )
+                IconButton(onClick = openSettings) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "More options",
+                        tint = if (isDark) Color(0xFFB8B0A5) else Color(0xFF6B655D)
+                    )
+                }
             }
 
             when (screen) {
@@ -229,14 +230,30 @@ private fun MainShell(
                 }
             }
         } else {
-            Box(Modifier.align(Alignment.BottomCenter)) {
-                LiquidDock(screen, { screen = it; search = ""; searchOpen = false }, Modifier.navigationBarsPadding(), hazeState, { search = ""; searchOpen = true }, showSearch = false)
-            }
-            if (screen == Screen.Recents || screen == Screen.Contacts) {
-                Box(Modifier.align(Alignment.BottomEnd).padding(end = 26.dp, bottom = 92.dp).size(54.dp).clip(CircleShape)
-                    .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .18f), HazeTint(Color.White.copy(alpha = .32f)), 22.dp))
-                    .background(Color.White.copy(alpha = if (isDark) .12f else .52f)).clickable { search = ""; searchOpen = true }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Search, "Search this page", tint = if (isDark) Color(0xFFF1ECE4) else Color(0xFF6B655D))
+            Row(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .navigationBarsPadding().padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LiquidDock(
+                    screen,
+                    { screen = it; search = ""; searchOpen = false },
+                    Modifier.weight(1f),
+                    hazeState,
+                    {},
+                    showSearch = false
+                )
+                if (screen == Screen.Recents || screen == Screen.Contacts) {
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        Modifier.size(width = 68.dp, height = 68.dp).clip(CircleShape)
+                            .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .18f), HazeTint(Color.White.copy(alpha = .32f)), 22.dp))
+                            .background(if (isDark) Color(0xFF252321).copy(alpha = .86f) else Color.White.copy(alpha = .48f))
+                            .clickable { search = ""; searchOpen = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Search, "Search this page", tint = if (isDark) Color(0xFFF1ECE4) else Color(0xFF6B655D))
+                    }
                 }
             }
         }
