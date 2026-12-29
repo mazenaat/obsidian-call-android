@@ -44,6 +44,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import androidx.core.content.ContextCompat
 import java.text.DateFormat
 import java.util.Date
@@ -100,7 +105,9 @@ private fun MainShell(
         val action = if (has(context, Manifest.permission.CALL_PHONE)) Intent.ACTION_CALL else Intent.ACTION_DIAL
         context.startActivity(Intent(action, Uri.parse("tel:${Uri.encode(n)}")))
     }
-    Box(Modifier.fillMaxSize().background(Color(0xFFF6F2EA)).statusBarsPadding()) {
+    val hazeState = remember { HazeState() }
+    Box(Modifier.fillMaxSize().statusBarsPadding()) {
+        Box(Modifier.fillMaxSize().hazeSource(state = hazeState).background(Color(0xFFF6F2EA))) {
         Canvas(Modifier.fillMaxSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
@@ -124,6 +131,7 @@ private fun MainShell(
                 )
             )
         }
+        }
         Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
             Row(
                 Modifier.fillMaxWidth().height(54.dp),
@@ -134,13 +142,13 @@ private fun MainShell(
                 IconButton(onClick = openSettings) { Icon(Icons.Default.Settings, "Settings", tint = Color(0xFF6B655D)) }
             }
             when (screen) {
-                Screen.Dialpad -> Dialpad(number, contacts, { number += it }, { if (number.isNotEmpty()) number = number.dropLast(1) }, { call(number) }, scheme)
+                Screen.Dialpad -> Dialpad(number, contacts, { number += it }, { if (number.isNotEmpty()) number = number.dropLast(1) }, { call(number) }, scheme, hazeState)
                 Screen.Recents -> ListPage("Recents", "Search recent calls", recents.filter { search.isBlank() || it.name.contains(search, true) || it.number.contains(search) }, { search = it }, { call(it.number) }, scheme)
                 Screen.Contacts -> ContactsPage(contacts, search, { search = it }, ::call, ask, scheme)
                 Screen.Search -> SearchPage(search, { search = it }, contacts, recents, ::call, scheme)
             }
         }
-        LiquidDock(screen, { screen = it }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), scheme)
+        LiquidDock(screen, { screen = it }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), scheme, hazeState)
     }
 }
 
@@ -151,7 +159,8 @@ private fun Dialpad(
     add: (String) -> Unit,
     del: () -> Unit,
     call: () -> Unit,
-    c: ColorScheme
+    c: ColorScheme,
+    hazeState: HazeState
 ) {
     val digits = number.filter(Char::isDigit)
     val matches = if (number.isBlank()) emptyList() else contacts
@@ -185,6 +194,7 @@ private fun Dialpad(
                 if (number.isNotEmpty()) {
                     Box(
                         Modifier.size(40.dp).clip(CircleShape)
+                            .hazeEffect(state = hazeState, style = HazeStyle(backgroundColor = Color.White.copy(alpha = .18f), tint = HazeTint(Color.White.copy(alpha = .32f)), blurRadius = 18.dp))
                             .shadow(5.dp, CircleShape)
                             .background(Color.White.copy(alpha = .48f))
                             .border(1.dp, Color.White.copy(alpha = .82f), CircleShape)
@@ -214,14 +224,15 @@ private fun Dialpad(
             keys.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { (digit, letters) ->
-                        GlassKey(digit, letters, { add(digit) }, Modifier.weight(1f), c)
+                        GlassKey(digit, letters, { add(digit) }, Modifier.weight(1f), c, hazeState)
                     }
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
         Box(
-            Modifier.size(82.dp)
+            Modifier.size(82.dp).clip(CircleShape)
+                .hazeEffect(state = hazeState, style = HazeStyle(backgroundColor = Color(0xFF28B478).copy(alpha = .32f), tint = HazeTint(Color(0xFF28B478).copy(alpha = .40f)), blurRadius = 24.dp))
                 .shadow(14.dp, CircleShape)
                 .clip(CircleShape)
                 .background(Brush.verticalGradient(listOf(Color(0xFF4CD99A), Color(0xFF16A66B))))
@@ -235,15 +246,16 @@ private fun Dialpad(
 }
 
 @Composable
-private fun GlassKey(n: String, letters: String, click: () -> Unit, modifier: Modifier, c: ColorScheme) {
+private fun GlassKey(n: String, letters: String, click: () -> Unit, modifier: Modifier, c: ColorScheme, hazeState: HazeState) {
     Box(modifier.height(94.dp), contentAlignment = Alignment.Center) {
         val interaction = remember { MutableInteractionSource() }
         val pressed by interaction.collectIsPressedAsState()
         val scale by animateFloatAsState(if (pressed) .91f else 1f, label = "key-press")
         Column(
             Modifier.size(84.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-                .shadow(if (pressed) 3.dp else 9.dp, CircleShape)
                 .clip(CircleShape)
+                .hazeEffect(state = hazeState, style = HazeStyle(backgroundColor = Color.White.copy(alpha = .16f), tint = HazeTint(Color.White.copy(alpha = .30f)), blurRadius = 26.dp))
+                .shadow(if (pressed) 3.dp else 9.dp, CircleShape)
                 .background(
                     Brush.verticalGradient(
                         listOf(Color.White.copy(alpha = .76f), Color.White.copy(alpha = .38f))
@@ -280,7 +292,7 @@ private fun Suggestion(m: PhoneContact, click: () -> Unit, c: ColorScheme) {
 }
 
 @Composable
-private fun LiquidDock(active: Screen, on: (Screen) -> Unit, mod: Modifier, c: ColorScheme) {
+private fun LiquidDock(active: Screen, on: (Screen) -> Unit, mod: Modifier, c: ColorScheme, hazeState: HazeState) {
     val tabs = listOf(
         Screen.Dialpad to Icons.Default.Dialpad,
         Screen.Recents to Icons.Default.History,
@@ -297,13 +309,16 @@ private fun LiquidDock(active: Screen, on: (Screen) -> Unit, mod: Modifier, c: C
         )
         Box(
             Modifier.fillMaxSize().clip(CircleShape)
+                .hazeEffect(state = hazeState, style = HazeStyle(backgroundColor = Color.White.copy(alpha = .18f), tint = HazeTint(Color.White.copy(alpha = .34f)), blurRadius = 26.dp))
                 .shadow(9.dp, CircleShape)
                 .background(Color.White.copy(alpha = .48f))
                 .border(1.dp, Color.White.copy(alpha = .86f), CircleShape)
         )
         Box(
             Modifier.offset(x = lensOffset).width(lensWidth).fillMaxHeight().padding(vertical = 5.dp)
-                .shadow(7.dp, CircleShape).clip(CircleShape)
+                .clip(CircleShape)
+                .hazeEffect(state = hazeState, style = HazeStyle(backgroundColor = Color.White.copy(alpha = .20f), tint = HazeTint(Color.White.copy(alpha = .38f)), blurRadius = 18.dp))
+                .shadow(7.dp, CircleShape)
                 .background(Color.White.copy(alpha = .62f))
                 .border(1.dp, Color.White.copy(alpha = .92f), CircleShape)
         )
