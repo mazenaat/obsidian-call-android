@@ -12,6 +12,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -30,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +48,6 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 internal val LocalObsidianDark = staticCompositionLocalOf { false }
 @Composable internal fun obsidianPrimary(): Color = if (LocalObsidianDark.current) Color(0xFFF1ECE4) else Color(0xFF1F1D1A)
@@ -180,7 +179,6 @@ internal fun LiquidDock(
     onSearch: () -> Unit,
     showSearch: Boolean = true
 ) {
-    val scope = rememberCoroutineScope()
     val tabs = listOf(
         Screen.Dialpad to Icons.Default.Dialpad,
         Screen.Recents to Icons.Default.History,
@@ -199,17 +197,14 @@ internal fun LiquidDock(
         val tabWidthPx = with(density) { tabWidth.toPx() }
         val insetPx = with(density) { 5.dp.toPx() }
         val targetOffsetPx = insetPx + tabWidthPx * selectedIndex
-        val lensOffset = remember(tabWidthPx) { Animatable(targetOffsetPx) }
+        val animatedOffset by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = targetOffsetPx,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+            label = "dock_lens_offset"
+        )
         var dragging by remember { mutableStateOf(false) }
-
-        LaunchedEffect(targetOffsetPx, dragging) {
-            if (!dragging) {
-                lensOffset.animateTo(
-                    targetOffsetPx,
-                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
-                )
-            }
-        }
+        var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+        val lensPosition = if (dragging) targetOffsetPx + dragOffsetPx else animatedOffset
 
         Box(
             Modifier.fillMaxSize().clip(CircleShape)
@@ -224,27 +219,31 @@ internal fun LiquidDock(
                 .background(if (LocalObsidianDark.current) Color(0xFF252321) else Color(0xFFECE7DE))
                 .pointerInput(tabWidthPx, slotCount) {
                     detectHorizontalDragGestures(
-                        onDragStart = { dragging = true },
-                        onDragCancel = { dragging = false },
+                        onDragStart = { dragging = true; dragOffsetPx = 0f },
+                        onDragCancel = { dragOffsetPx = 0f; dragging = false },
                         onDragEnd = {
-                            val index = ((lensOffset.value - insetPx + tabWidthPx / 2f) / tabWidthPx)
+                            val maxOffset = (size.width - tabWidthPx + insetPx).coerceAtLeast(insetPx)
+                            val currentPosition = (targetOffsetPx + dragOffsetPx).coerceIn(insetPx, maxOffset)
+                            val index = ((currentPosition - insetPx + tabWidthPx / 2f) / tabWidthPx)
                                 .toInt().coerceIn(0, tabs.lastIndex)
+                            dragOffsetPx = 0f
                             onSelect(tabs[index].first)
                             dragging = false
                         },
                         onHorizontalDrag = { change, amount ->
                             change.consume()
                             val maxOffset = (size.width - tabWidthPx + insetPx).coerceAtLeast(insetPx)
-                            scope.launch {
-                                lensOffset.snapTo((lensOffset.value + amount).coerceIn(insetPx, maxOffset))
-                            }
+                            dragOffsetPx = (dragOffsetPx + amount).coerceIn(
+                                insetPx - targetOffsetPx,
+                                maxOffset - targetOffsetPx
+                            )
                         }
                     )
                 }
         )
 
         Box(
-            Modifier.offset { IntOffset(lensOffset.value.roundToInt(), 0) }
+            Modifier.offset { IntOffset(lensPosition.roundToInt(), 0) }
                 .width(tabWidth - 10.dp).fillMaxHeight().padding(vertical = 5.dp)
                 .clip(CircleShape)
                 .background(if (LocalObsidianDark.current) Color(0xFF514A41) else Color(0xFFD4C9B8))
