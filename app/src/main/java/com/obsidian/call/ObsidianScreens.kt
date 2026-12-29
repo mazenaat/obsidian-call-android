@@ -234,7 +234,7 @@ private fun GlassKey(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RecentsPage(
-    recents: List<RecentCall>, blockedNumbers: Set<String>, spamNumbers: Set<String>, search: String,
+    recentSections: List<RecentDaySection>, blockedNumbers: Set<String>, spamNumbers: Set<String>, search: String,
     onSearchChange: (String) -> Unit, hazeState: HazeState, onCall: (String) -> Unit, onMessage: (String) -> Unit,
     onCopy: (String) -> Unit, onDeleteGroup: (GroupedRecentCall) -> Unit, onBlock: (String) -> Unit,
     onMarkSpam: (String) -> Unit, onOpenHistory: (GroupedRecentCall) -> Unit,
@@ -242,28 +242,34 @@ internal fun RecentsPage(
 ) {
     var filter by remember { mutableStateOf(RecentsFilter.Recents) }
     var expandedKey by remember { mutableStateOf<String?>(null) }
-    val visibleCalls = remember(recents, blockedNumbers, spamNumbers, filter, search) {
-        recents.filter { item ->
-            val matchesFilter = when (filter) {
-                RecentsFilter.Recents -> true
-                RecentsFilter.Missed -> item.type == "Missed"
-                RecentsFilter.Blocked -> blockedNumbers.contains(item.number) || item.type == "Blocked"
-                RecentsFilter.Spam -> spamNumbers.contains(item.number) || item.type == "Spam"
+    // Day and per-number grouping is precomputed on Dispatchers.IO.
+    // Composition only filters those prepared groups for the selected view.
+    val visibleSections = remember(recentSections, blockedNumbers, spamNumbers, filter, search) {
+        recentSections.mapNotNull { section ->
+            val groups = section.groups.mapNotNull { group ->
+                val entries = group.entries.filter { item ->
+                    val matchesFilter = when (filter) {
+                        RecentsFilter.Recents -> true
+                        RecentsFilter.Missed -> item.type == "Missed"
+                        RecentsFilter.Blocked -> blockedNumbers.contains(item.number) || item.type == "Blocked"
+                        RecentsFilter.Spam -> spamNumbers.contains(item.number) || item.type == "Spam"
+                    }
+                    val matchesSearch = search.isBlank() || item.name.contains(search, true) || item.number.contains(search)
+                    matchesFilter && matchesSearch
+                }.sortedByDescending { it.date }
+                if (entries.isEmpty()) null else {
+                    val latest = entries.first()
+                    group.copy(
+                        name = latest.name.ifBlank { latest.number },
+                        number = latest.number,
+                        latestType = latest.type,
+                        latestDate = latest.date,
+                        entries = entries
+                    )
+                }
             }
-            val matchesSearch = search.isBlank() || item.name.contains(search, true) || item.number.contains(search)
-            matchesFilter && matchesSearch
+            if (groups.isEmpty()) null else section.copy(groups = groups)
         }
-    }
-    val byDay = remember(visibleCalls) {
-        visibleCalls.groupBy { call ->
-            java.util.Calendar.getInstance().apply {
-                timeInMillis = call.date
-                set(java.util.Calendar.HOUR_OF_DAY, 0)
-                set(java.util.Calendar.MINUTE, 0)
-                set(java.util.Calendar.SECOND, 0)
-                set(java.util.Calendar.MILLISECOND, 0)
-            }.timeInMillis
-        }.toSortedMap(compareByDescending<Long> { it })
     }
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
         Text("Recents", fontSize = 34.sp, fontWeight = FontWeight.SemiBold, color = obsidianPrimary())
@@ -287,20 +293,18 @@ internal fun RecentsPage(
         }
         Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
-            byDay.forEach { (day, dayCalls) ->
-                val dayGroups = dayCalls.groupBy { it.number.ifBlank { it.name } }.map { (key, entries) ->
-                    val sorted = entries.sortedByDescending { it.date }
-                    val first = sorted.first()
-                    GroupedRecentCall(key, first.name.ifBlank { first.number }, first.number, first.type, first.date, sorted)
-                }.sortedByDescending { it.latestDate }
+            visibleSections.forEach { section ->
+                val day = section.dayStart
+                val dayGroups = section.groups
+                val dayCallCount = dayGroups.sumOf { it.entries.size }
                 item(key = "day_$day") {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(daySectionLabel(day), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = obsidianSecondary())
                         Spacer(Modifier.weight(1f))
-                        if (showCallCounts) Text("\${dayCalls.size} calls", fontSize = 12.sp, color = obsidianSecondary())
+                        if (showCallCounts) Text("$dayCallCount calls", fontSize = 12.sp, color = obsidianSecondary())
                     }
                 }
-                items(dayGroups, key = { "\${day}_\${it.key}" }) { group ->
+                items(dayGroups, key = { "${day}_${it.key}" }) { group ->
                     var menuOpen by remember { mutableStateOf(false) }
                     val isExpanded = expandedKey == "\${day}_\${group.key}"
                     val isBlocked = blockedNumbers.contains(group.number)
