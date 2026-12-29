@@ -14,6 +14,7 @@ import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -385,7 +386,12 @@ private fun MainShell(
                 enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)),
                 exit = fadeOut(spring(stiffness = Spring.StiffnessMedium))
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().animateContentSize(
+                        spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                    ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     LiquidDock(
                         active = screen,
                         onSelect = { selected ->
