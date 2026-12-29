@@ -84,32 +84,56 @@ internal fun readRecents(context: Context): List<RecentCall> {
  */
 internal fun buildRecentDaySections(recents: List<RecentCall>): List<RecentDaySection> {
     if (recents.isEmpty()) return emptyList()
-    return recents.groupBy { call ->
-        java.util.Calendar.getInstance().apply {
-            timeInMillis = call.date
-            set(java.util.Calendar.HOUR_OF_DAY, 0)
-            set(java.util.Calendar.MINUTE, 0)
-            set(java.util.Calendar.SECOND, 0)
-            set(java.util.Calendar.MILLISECOND, 0)
-        }.timeInMillis
-    }.toSortedMap(compareByDescending<Long> { it }).map { (dayStart, dayCalls) ->
-        val groups = dayCalls.groupBy { it.number.ifBlank { it.name } }
-            .map { (key, entries) ->
-                val sorted = entries.sortedByDescending { it.date }
-                val latest = sorted.first()
-                GroupedRecentCall(
-                    key = key,
-                    name = latest.name.ifBlank { latest.number },
-                    number = latest.number,
-                    latestType = latest.type,
-                    latestDate = latest.date,
-                    entries = sorted
-                )
-            }.sortedByDescending { it.latestDate }
-        RecentDaySection(dayStart, groups)
-    }
-}
 
+    fun dayStart(timestamp: Long): Long = java.util.Calendar.getInstance().apply {
+        timeInMillis = timestamp
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    fun normalizedNumber(call: RecentCall): String =
+        call.number.filter(Char::isDigit).ifBlank { call.number.trim().lowercase() }
+
+    val sorted = recents.sortedByDescending { it.date }
+    val consecutiveGroups = mutableListOf<List<RecentCall>>()
+    var current = mutableListOf(sorted.first())
+
+    for (index in 1 until sorted.size) {
+        val previous = current.last()
+        val next = sorted[index]
+        val sameNumber = normalizedNumber(previous) == normalizedNumber(next)
+        val sameDay = dayStart(previous.date) == dayStart(next.date)
+        if (sameNumber && sameDay) {
+            current.add(next)
+        } else {
+            consecutiveGroups.add(current.toList())
+            current = mutableListOf(next)
+        }
+    }
+    consecutiveGroups.add(current.toList())
+
+    return consecutiveGroups
+        .groupBy { dayStart(it.first().date) }
+        .toSortedMap(compareByDescending<Long> { it })
+        .map { (day, groups) ->
+            RecentDaySection(
+                dayStart = day,
+                groups = groups.map { entries ->
+                    val latest = entries.first()
+                    GroupedRecentCall(
+                        key = normalizedNumber(latest) + "_" + latest.date,
+                        name = latest.name.ifBlank { latest.number },
+                        number = latest.number,
+                        latestType = latest.type,
+                        latestDate = latest.date,
+                        entries = entries
+                    )
+                }
+            )
+        }
+}
 
 /**
  * Prepares the ranked dialer suggestion index away from the UI thread.
