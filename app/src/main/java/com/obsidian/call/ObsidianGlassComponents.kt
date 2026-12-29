@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -147,13 +146,6 @@ internal fun SwipeActionGlassCard(
                 .background(
                     Brush.verticalGradient(if (LocalObsidianDark.current) listOf(Color(0xFF38332D).copy(alpha = .82f), Color(0xFF242220).copy(alpha = .88f)) else listOf(Color.White.copy(alpha = .48f), Color.White.copy(alpha = .18f)))
                 )
-                .border(
-                    1.dp,
-                    Brush.linearGradient(
-                        if (LocalObsidianDark.current) listOf(Color.White.copy(alpha = .26f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .18f)) else listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .48f))
-                    ),
-                    RoundedCornerShape(20.dp)
-                )
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
@@ -229,16 +221,18 @@ internal fun LiquidDock(
                 .pointerInput(tabWidthPx, tabs) {
                     detectHorizontalDragGestures(
                         onDragStart = { dragging = true },
-                        onDragCancel = { dragging = false },
+                        onDragCancel = { scope.launch { lensOffset.animateTo(targetOffsetPx, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) }; dragging = false },
                         onDragEnd = {
                             val index = ((lensOffset.value + tabWidthPx / 2f) / tabWidthPx).toInt().coerceIn(0, tabs.lastIndex)
                             onSelect(tabs[index].first)
+                            val snapTarget = with(density) { (tabWidth * index + 5.dp).toPx() }
+                            scope.launch { lensOffset.animateTo(snapTarget, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) }
                             dragging = false
                         },
                         onHorizontalDrag = { change, amount ->
                             change.consume()
                             scope.launch {
-                                val maxOffset = size.width - tabWidthPx - with(density) { 5.dp.toPx() }
+                                val maxOffset = size.width - tabWidthPx + with(density) { 5.dp.toPx() }
                                 lensOffset.snapTo((lensOffset.value + amount).coerceIn(with(density) { 5.dp.toPx() }, maxOffset))
                             }
                         }
