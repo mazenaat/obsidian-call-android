@@ -61,8 +61,8 @@ internal fun DialpadPage(
     }
 
     Column(Modifier.fillMaxSize().padding(bottom = 104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (number.isNotEmpty()) {
                         Text(number, color = Color(0xFF1E1D1A), fontSize = if (number.length > 13) 25.sp else 34.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -79,11 +79,11 @@ internal fun DialpadPage(
                 }
             }
             if (matches.isNotEmpty()) {
-                Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     matches.forEach { contact ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .50f))
-                                .border(1.dp, Color.White.copy(alpha = .80f), RoundedCornerShape(16.dp)).clickable { add(contact.number) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                .border(1.dp, Color.White.copy(alpha = .80f), RoundedCornerShape(16.dp)).clickable { add(contact.number) } .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Avatar(contact.name)
@@ -98,19 +98,21 @@ internal fun DialpadPage(
                 }
             }
         }
+        Spacer(Modifier.weight(1f))
         val keys = listOf("1" to "", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "*" to "", "0" to "+", "#" to "")
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             keys.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally)) {
                     row.forEach { (digit, letters) -> GlassKey(digit, letters, { add(digit) }, hazeState) }
                 }
             }
         }
         Spacer(Modifier.height(14.dp))
         Box(
-            Modifier.size(84.dp).clip(CircleShape)
-                .hazeEffect(state = hazeState, style = HazeStyle(Color(0xFF28B478).copy(alpha = .32f), HazeTint(Color(0xFF28B478).copy(alpha = .40f)), 24.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF4CD99A), Color(0xFF16A66B)))).border(1.2.dp, Color.White.copy(alpha = .85f), CircleShape)
+            Modifier.size(92.dp).clip(CircleShape)
+                .hazeEffect(state = hazeState, style = HazeStyle(Color(0xFF35C58C).copy(alpha = .12f), HazeTint(Color(0xFF6FE2B5).copy(alpha = .18f)), 30.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF8CE8C5).copy(alpha = .52f), Color(0xFF20B981).copy(alpha = .38f))))
+                .border(1.4.dp, Color.White.copy(alpha = .92f), CircleShape)
                 .clickable { call() },
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Default.Call, "Call", tint = Color.White, modifier = Modifier.size(32.dp)) }
@@ -123,7 +125,7 @@ private fun GlassKey(n: String, letters: String, click: () -> Unit, hazeState: H
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) .92f else 1f, label = "key-press")
     Column(
-        Modifier.size(78.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
+        Modifier.size(84.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
             .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .14f), HazeTint(Color.White.copy(alpha = .28f)), 26.dp))
             .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .14f))))
             .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .50f))), CircleShape)
@@ -173,8 +175,6 @@ internal fun RecentsPage(
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(value = search, onValueChange = onSearchChange, placeholder = { Text("Search recent calls") }, singleLine = true, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(grouped, key = { it.key }) { group ->
@@ -238,8 +238,6 @@ internal fun ContactsPage(
             Text("Contacts", fontSize = 28.sp, color = Color(0xFF1F1D1A))
             if (contacts.isEmpty()) TextButton(onClick = askPermissions) { Text("Grant Access") }
         }
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(value = search, onValueChange = onSearchChange, placeholder = { Text("Search contacts") }, singleLine = true, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(filtered, key = { it.id }) { contact ->
