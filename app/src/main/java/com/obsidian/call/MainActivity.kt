@@ -12,6 +12,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
@@ -68,6 +74,17 @@ private fun MainShell(
     var screen by remember { mutableStateOf(Screen.Dialpad) }
     var number by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
+    val searchFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(searchOpen) {
+        if (searchOpen) {
+            searchFocus.requestFocus()
+            keyboard?.show()
+        } else {
+            keyboard?.hide()
+        }
+    }
     var blockedNumbers by remember { mutableStateOf(setOf<String>()) }
     var spamNumbers by remember { mutableStateOf(setOf<String>()) }
     var historyTarget by remember { mutableStateOf<GroupedRecentCall?>(null) }
@@ -96,16 +113,9 @@ private fun MainShell(
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             Row(
                 Modifier.fillMaxWidth().height(54.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "OBSIDIAN",
-                    color = Color(0xFF4A4640),
-                    fontSize = 15.sp,
-                    letterSpacing = 2.5.sp,
-                    fontWeight = FontWeight.Medium
-                )
                 Icon(
                     Icons.Default.Settings,
                     "Settings",
@@ -166,12 +176,48 @@ private fun MainShell(
             }
         }
 
-        LiquidDock(
-            screen,
-            { screen = it },
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
-            hazeState
-        )
+        if (searchOpen) {
+            Surface(
+                modifier = Modifier.align(Alignment.BottomCenter).imePadding()
+                    .fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                color = Color.White.copy(alpha = .82f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .95f)),
+                shadowElevation = 8.dp
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        modifier = Modifier.weight(1f).focusRequester(searchFocus),
+                        placeholder = { Text("Search this page") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        )
+                    )
+                    IconButton(onClick = {
+                        search = ""
+                        searchOpen = false
+                    }) { Icon(Icons.Default.Close, "Close search", tint = Color(0xFF6B655D)) }
+                }
+            }
+        } else {
+            LiquidDock(
+                screen,
+                { screen = it; search = "" },
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+                hazeState,
+                { search = ""; searchOpen = true }
+            )
+        }
 
         historyTarget?.let { group ->
             AlertDialog(
