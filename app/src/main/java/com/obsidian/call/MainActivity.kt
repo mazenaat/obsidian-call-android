@@ -329,7 +329,6 @@ private fun MainShell(
                     ::message
                 )
             }
-                }
             }
         }
 
