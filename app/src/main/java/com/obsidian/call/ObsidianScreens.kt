@@ -134,8 +134,8 @@ private fun GlassKey(n: String, letters: String, click: () -> Unit, hazeState: H
     Column(
         Modifier.size(78.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
             .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .14f), HazeTint(Color.White.copy(alpha = .28f)), 26.dp))
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .14f))))
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = if (LocalObsidianDark.current) .10f else .50f))), CircleShape)
+            .background(Brush.verticalGradient(if (LocalObsidianDark.current) listOf(Color(0xFF38332D).copy(alpha = .82f), Color(0xFF242220).copy(alpha = .90f)) else listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .14f))))
+            .border(1.dp, Brush.linearGradient(if (LocalObsidianDark.current) listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .18f)) else listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .50f))), CircleShape)
             .clickable(interactionSource = interaction, indication = null) { click() },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
