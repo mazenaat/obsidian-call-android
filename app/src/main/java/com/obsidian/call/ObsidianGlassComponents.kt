@@ -193,7 +193,7 @@ internal fun LiquidDock(
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 8.dp)
+            .padding(horizontal = if (showSearch) 18.dp else 0.dp, vertical = 8.dp)
             .height(68.dp)
             .pointerInput(active) {
                 var totalDrag = 0f
@@ -215,9 +215,7 @@ internal fun LiquidDock(
         val lensOffset by animateDpAsState(targetValue = tabWidth * selectedIndex + 5.dp, label = "dock-lens")
 
         Box(
-            Modifier
-                .fillMaxSize()
-                .clip(CircleShape)
+            Modifier.fillMaxSize().clip(CircleShape)
                 .hazeEffect(
                     state = hazeState,
                     style = HazeStyle(
@@ -231,11 +229,8 @@ internal fun LiquidDock(
         )
 
         Box(
-            Modifier
-                .offset(x = lensOffset)
-                .width(tabWidth - 10.dp)
-                .fillMaxHeight()
-                .padding(vertical = 5.dp)
+            Modifier.offset(x = lensOffset)
+                .width(tabWidth - 10.dp).fillMaxHeight().padding(vertical = 5.dp)
                 .clip(CircleShape)
                 .background(if (LocalObsidianDark.current) Color(0xFF514A41).copy(alpha = .82f) else Color.White.copy(alpha = .68f))
                 .border(1.dp, Color.White.copy(alpha = .95f), CircleShape)
@@ -245,21 +240,17 @@ internal fun LiquidDock(
             tabs.forEach { (screen, icon) ->
                 val isActive = screen == active
                 Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .clickable { onSelect(screen) },
+                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable { onSelect(screen) },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        icon,
-                        contentDescription = screen.name,
-                        tint = if (isActive) obsidianPrimary() else obsidianSecondary()
-                    )
+                    Icon(icon, contentDescription = screen.name, tint = if (isActive) obsidianPrimary() else obsidianSecondary())
                 }
             }
-            if (showSearch) Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable { onSearch() }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Search, contentDescription = "Search", tint = obsidianSecondary()) }
+            if (showSearch) {
+                Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable { onSearch() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Search, contentDescription = "Search", tint = obsidianSecondary())
+                }
+            }
         }
     }
 }
