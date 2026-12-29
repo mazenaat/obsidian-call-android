@@ -322,14 +322,14 @@ internal fun RecentsPage(
                                         Text(group.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (missed) Color(0xFFE35B5B) else obsidianPrimary(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         if (group.count > 1 && showCallCounts) {
                                             Spacer(Modifier.width(6.dp))
-                                            Text("×\${group.count}", fontSize = 11.sp, color = obsidianSecondary())
+                                            Text("×${group.count}", fontSize = 11.sp, color = obsidianSecondary())
                                         }
                                         if (isBlocked) {
                                             Spacer(Modifier.width(5.dp))
                                             Icon(Icons.Default.Block, "Blocked", tint = Color(0xFFE35B5B), modifier = Modifier.size(14.dp))
                                         }
                                     }
-                                    Text("\${group.number} · \${group.latestType}", fontSize = 12.sp, color = if (missed) Color(0xFFE35B5B) else obsidianSecondary())
+                                    Text("${group.number} · ${group.latestType}", fontSize = 12.sp, color = if (missed) Color(0xFFE35B5B) else obsidianSecondary())
                                 }
                                 Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(group.latestDate)), fontSize = 11.sp, color = obsidianSecondary())
                                 IconButton(onClick = { menuOpen = !menuOpen }, modifier = Modifier.size(34.dp)) {
@@ -461,7 +461,7 @@ internal fun ContactsPage(
             dismissButton = { TextButton({ editing = null }) { Text("Cancel") } })
     }
     historyContact?.let { contact ->
-        AlertDialog({ historyContact = null }, title = { Text(contact.name) }, text = { Text("Number: \${contact.number}") }, confirmButton = { TextButton({ historyContact = null }) { Text("Close") } })
+        AlertDialog({ historyContact = null }, title = { Text(contact.name) }, text = { Text("Number: ${contact.number}") }, confirmButton = { TextButton({ historyContact = null }) { Text("Close") } })
     }
 }
 
