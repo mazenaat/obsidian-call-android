@@ -26,6 +26,7 @@ internal fun readContacts(context: Context): List<PhoneContact> {
         val idIdx = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
         val nameIdx = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
         val numIdx = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+        if (idIdx < 0 || nameIdx < 0 || numIdx < 0) return@use
         while (it.moveToNext()) {
             val id = it.getString(idIdx) ?: continue
             val name = it.getString(nameIdx) ?: "Unknown"
@@ -57,6 +58,7 @@ internal fun readRecents(context: Context): List<RecentCall> {
         val numIdx = it.getColumnIndex(CallLog.Calls.NUMBER)
         val typeIdx = it.getColumnIndex(CallLog.Calls.TYPE)
         val dateIdx = it.getColumnIndex(CallLog.Calls.DATE)
+        if (idIdx < 0 || nameIdx < 0 || numIdx < 0 || typeIdx < 0 || dateIdx < 0) return@use
         while (it.moveToNext()) {
             val id = it.getString(idIdx) ?: continue
             val name = it.getString(nameIdx) ?: ""
@@ -73,4 +75,37 @@ internal fun readRecents(context: Context): List<RecentCall> {
         }
     }
     return result
+}
+
+
+/**
+ * Builds calendar-day and per-number groups off the UI thread.
+ * Invoke from Dispatchers.IO after readRecents().
+ */
+internal fun buildRecentDaySections(recents: List<RecentCall>): List<RecentDaySection> {
+    if (recents.isEmpty()) return emptyList()
+    return recents.groupBy { call ->
+        java.util.Calendar.getInstance().apply {
+            timeInMillis = call.date
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }.toSortedMap(compareByDescending<Long> { it }).map { (dayStart, dayCalls) ->
+        val groups = dayCalls.groupBy { it.number.ifBlank { it.name } }
+            .map { (key, entries) ->
+                val sorted = entries.sortedByDescending { it.date }
+                val latest = sorted.first()
+                GroupedRecentCall(
+                    key = key,
+                    name = latest.name.ifBlank { latest.number },
+                    number = latest.number,
+                    latestType = latest.type,
+                    latestDate = latest.date,
+                    entries = sorted
+                )
+            }.sortedByDescending { it.latestDate }
+        RecentDaySection(dayStart, groups)
+    }
 }
