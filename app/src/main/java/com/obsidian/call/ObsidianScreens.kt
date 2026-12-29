@@ -60,19 +60,19 @@ internal fun DialpadPage(
     val matches = when {
         searchQuery.isNotBlank() -> contacts.filter {
             it.name.contains(searchQuery, true) || it.number.contains(searchQuery)
-        }.take(3)
+        }.take(4)
         number.isNotBlank() -> contacts.filter {
             it.number.filter(Char::isDigit).contains(digits) || it.name.contains(number, true)
         }.take(3)
         else -> emptyList()
     }
 
-    Column(Modifier.fillMaxSize().padding(bottom = 104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (number.isNotEmpty()) {
-                        Text(number, color = obsidianPrimary(), fontSize = if (number.length > 13) 26.sp else 34.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(number, color = obsidianPrimary(), fontSize = if (number.length > 13) 30.sp else 42.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (number.isNotEmpty()) {
