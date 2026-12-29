@@ -109,3 +109,40 @@ internal fun buildRecentDaySections(recents: List<RecentCall>): List<RecentDaySe
         RecentDaySection(dayStart, groups)
     }
 }
+
+
+/**
+ * Prepares the ranked dialer suggestion index away from the UI thread.
+ * Contacts provide names; call-log frequency and latest use determine ranking.
+ */
+internal fun buildDialSuggestions(
+    contacts: List<PhoneContact>,
+    recents: List<RecentCall>
+): List<DialSuggestion> {
+    if (contacts.isEmpty() && recents.isEmpty()) return emptyList()
+    val recentByNumber = recents
+        .mapNotNull { call ->
+            call.number.filter(Char::isDigit).takeIf { it.isNotBlank() }?.let { it to call }
+        }
+        .groupBy({ it.first }, { it.second })
+    val entriesByNumber = (contacts.map { it.name to it.number } + recents.map { it.name to it.number })
+        .mapNotNull { (name, number) ->
+            number.filter(Char::isDigit).takeIf { it.isNotBlank() }?.let { normalized ->
+                normalized to (name to number)
+            }
+        }
+        .groupBy({ it.first }, { it.second })
+    return entriesByNumber.map { (normalized, rows) ->
+        val recentRows = recentByNumber[normalized].orEmpty()
+        DialSuggestion(
+            name = rows.firstOrNull { it.first.isNotBlank() }?.first ?: normalized,
+            number = rows.firstOrNull()?.second ?: normalized,
+            callCount = recentRows.size,
+            lastUsed = recentRows.maxOfOrNull { it.date } ?: 0L
+        )
+    }.sortedWith(
+        compareByDescending<DialSuggestion> { it.callCount }
+            .thenByDescending { it.lastUsed }
+            .thenBy { it.name.lowercase() }
+    )
+}
