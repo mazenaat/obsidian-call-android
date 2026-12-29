@@ -78,12 +78,19 @@ internal fun DialpadPage(
     clearAll: () -> Unit
 ) {
     val digits = number.filter(Char::isDigit)
-    val suggestions = remember(number, suggestionSource, searchQuery) {
-        if (digits.isBlank()) emptyList() else suggestionSource
-            .asSequence()
-            .filter { it.number.filter(Char::isDigit).startsWith(digits) }
-            .take(4)
-            .toList()
+    val suggestions by produceState(
+        initialValue = emptyList<DialSuggestion>(),
+        number, suggestionSource, searchQuery
+    ) {
+        kotlinx.coroutines.delay(90)
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val queryDigits = number.filter(Char::isDigit)
+            if (queryDigits.isBlank()) emptyList() else suggestionSource
+                .asSequence()
+                .filter { it.number.filter(Char::isDigit).startsWith(queryDigits) }
+                .take(4)
+                .toList()
+        }
     }
     val ghostSuffix = suggestions.firstOrNull()?.number?.filter(Char::isDigit)?.let { candidate ->
         if (candidate.startsWith(digits) && candidate.length > digits.length) candidate.substring(digits.length) else null
