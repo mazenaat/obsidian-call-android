@@ -46,3 +46,8 @@ internal enum class RecentsFilter(val label: String) {
 }
 
 internal enum class ThemeMode(val label: String) { System("System"), Light("Light"), Dark("Dark") }
+
+internal data class RecentDaySection(
+    val dayStart: Long,
+    val groups: List<GroupedRecentCall>
+)
