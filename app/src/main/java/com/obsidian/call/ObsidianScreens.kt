@@ -353,6 +353,7 @@ internal fun RecentsPage(
                                         Triple("Copy", Icons.Default.ContentCopy) { onCopy(group.number) },
                                         Triple(if (isBlocked) "Unblock" else "Block", if (isBlocked) Icons.Default.CheckCircle else Icons.Default.Block) { if (isBlocked) onUnblock(group.number) else onBlock(group.number) },
                                         Triple("History", Icons.Default.History) { onOpenHistory(group) },
+                                        Triple("Spam", Icons.Default.Block) { onMarkSpam(group.number) },
                                         Triple("Delete", Icons.Default.Delete) { onDeleteGroup(group) }
                                     )
                                 )
@@ -458,7 +459,6 @@ internal fun ContactsPage(
             dismissButton = { TextButton({ editing = null }) { Text("Cancel") } })
     }
     historyContact?.let { contact ->
-        val history = remember(contact, contacts) { emptyList<RecentCall>() }
         AlertDialog({ historyContact = null }, title = { Text(contact.name) }, text = { Text("Number: \${contact.number}") }, confirmButton = { TextButton({ historyContact = null }) { Text("Close") } })
     }
 }
@@ -633,6 +633,9 @@ internal fun SettingsSheet(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Incoming calls", color = obsidianSecondary(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text("Incoming-call screens and answer/reject behavior are currently handled by the system phone app. OBSIDIAN CALL currently provides outgoing dialing and local contact/call-log views.", color = obsidianPrimary(), fontSize = 12.sp)
+                TextButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } }) {
+                    Text("Open default app settings")
+                }
             }
             Spacer(Modifier.height(20.dp))
         }
