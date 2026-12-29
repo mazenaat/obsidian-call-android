@@ -193,13 +193,13 @@ internal fun LiquidDock(
     active: Screen,
     onSelect: (Screen) -> Unit,
     modifier: Modifier,
-    hazeState: HazeState
+    hazeState: HazeState,
+    onSearch: () -> Unit
 ) {
     val tabs = listOf(
         Screen.Dialpad to Icons.Default.Dialpad,
         Screen.Recents to Icons.Default.History,
-        Screen.Contacts to Icons.Default.Contacts,
-        Screen.Search to Icons.Default.Search
+        Screen.Contacts to Icons.Default.Contacts
     )
 
     BoxWithConstraints(
@@ -207,8 +207,22 @@ internal fun LiquidDock(
             .fillMaxWidth()
             .padding(horizontal = 18.dp, vertical = 8.dp)
             .height(68.dp)
+            .pointerInput(active) {
+                var totalDrag = 0f
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (kotlin.math.abs(totalDrag) > 42f) {
+                            val index = tabs.indexOfFirst { it.first == active }.coerceAtLeast(0)
+                            val next = if (totalDrag < 0f) (index + 1).coerceAtMost(tabs.lastIndex) else (index - 1).coerceAtLeast(0)
+                            onSelect(tabs[next].first)
+                        }
+                        totalDrag = 0f
+                    },
+                    onHorizontalDrag = { _, amount -> totalDrag += amount }
+                )
+            }
     ) {
-        val tabWidth = maxWidth / tabs.size
+        val tabWidth = maxWidth / 4
         val selectedIndex = tabs.indexOfFirst { it.first == active }.coerceAtLeast(0)
         val lensOffset by animateDpAsState(targetValue = tabWidth * selectedIndex + 5.dp, label = "dock-lens")
 
@@ -256,6 +270,12 @@ internal fun LiquidDock(
                         tint = if (isActive) Color(0xFF1F1D1A) else Color(0xFF6B655D)
                     )
                 }
+            }
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable { onSearch() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Search, contentDescription = "Search", tint = Color(0xFF6B655D))
             }
         }
     }
