@@ -219,7 +219,7 @@ internal fun LiquidDock(
                 .background(if (LocalObsidianDark.current) Color(0xFF252321) else Color(0xFFECE7DE))
                 .pointerInput(tabWidthPx, slotCount) {
                     detectHorizontalDragGestures(
-                        onDragStart = { dragging = true; dragOffsetPx = 0f },
+                        onDragStart = { dragging = true; dragOffsetPx = animatedOffset - targetOffsetPx },
                         onDragCancel = { dragOffsetPx = 0f; dragging = false },
                         onDragEnd = {
                             val maxOffset = (size.width - tabWidthPx + insetPx).coerceAtLeast(insetPx)
