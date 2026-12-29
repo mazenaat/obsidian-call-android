@@ -193,57 +193,19 @@ internal fun LiquidDock(
             .padding(horizontal = if (showSearch) 18.dp else 0.dp, vertical = 8.dp)
             .height(68.dp)
     ) {
-        val tabWidth = maxWidth / if (showSearch) 4 else 3
+        val slotCount = if (showSearch) 4 else 3
+        val tabWidth = maxWidth / slotCount
         val selectedIndex = tabs.indexOfFirst { it.first == active }.coerceAtLeast(0)
         val density = LocalDensity.current
         val tabWidthPx = with(density) { tabWidth.toPx() }
-        val horizontalInsetPx = with(density) { 5.dp.toPx() }
-        val targetOffsetPx = with(density) { (tabWidth * selectedIndex + 5.dp).toPx() }
+        val insetPx = with(density) { 5.dp.toPx() }
+        val targetOffsetPx = insetPx + tabWidthPx * selectedIndex
         val lensOffset = remember(tabWidthPx) { Animatable(targetOffsetPx) }
+        var dragging by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
 
-        Box(
-            Modifier.fillMaxSize().clip(CircleShape)
-                .hazeEffect(
-                    state = hazeState,
-                    style = HazeStyle(
-                        backgroundColor = if (LocalObsidianDark.current) Color(0xFF242220) else Color(0xFFECE7DE),
-                        tint = HazeTint(Color.White.copy(alpha = .08f)),
-                        blurRadius = 20.dp
-                    )
-                )
-                .background(if (LocalObsidianDark.current) Color(0xFF252321) else Color(0xFFECE7DE))
-                .pointerInput(tabWidthPx, tabs) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { scope.launch { lensOffset.stop() } },
-                        onDragCancel = {
-                            scope.launch {
-                                lensOffset.animateTo(targetOffsetPx, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
-                            }
-                        },
-                        onDragEnd = {
-                            val index = ((lensOffset.value - horizontalInsetPx + tabWidthPx / 2f) / tabWidthPx)
-                                .toInt().coerceIn(0, tabs.lastIndex)
-                            onSelect(tabs[index].first)
-                            val destination = horizontalInsetPx + tabWidthPx * index
-                            scope.launch {
-                                lensOffset.animateTo(
-                                    destination,
-                                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
-                                )
-                            }
-                        },
-                        onHorizontalDrag = { change, amount ->
-                            change.consume()
-                            val maxOffset = (size.width - tabWidthPx + horizontalInsetPx).coerceAtLeast(horizontalInsetPx)
-                            lensOffset.snapTo((lensOffset.value + amount).coerceIn(horizontalInsetPx, maxOffset))
-                        }
-                    )
-                }
-        )
-
-        LaunchedEffect(targetOffsetPx) {
-            if (!lensOffset.isRunning) {
+        LaunchedEffect(targetOffsetPx, dragging) {
+            if (!dragging) {
                 lensOffset.animateTo(
                     targetOffsetPx,
                     spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
@@ -262,25 +224,29 @@ internal fun LiquidDock(
                     )
                 )
                 .background(if (LocalObsidianDark.current) Color(0xFF252321) else Color(0xFFECE7DE))
-                .pointerInput(tabWidthPx, tabs) {
+                .pointerInput(tabWidthPx, slotCount) {
                     detectHorizontalDragGestures(
                         onDragStart = {
-                            dragOffsetPx = animatedLensOffset
                             dragging = true
+                            scope.launch { lensOffset.stop() }
                         },
-                        onDragCancel = {
-                            dragging = false
-                        },
+                        onDragCancel = { dragging = false },
                         onDragEnd = {
-                            val index = ((dragOffsetPx - horizontalInsetPx + tabWidthPx / 2f) / tabWidthPx)
+                            val index = ((lensOffset.value - insetPx + tabWidthPx / 2f) / tabWidthPx)
                                 .toInt().coerceIn(0, tabs.lastIndex)
                             onSelect(tabs[index].first)
                             dragging = false
+                            scope.launch {
+                                lensOffset.animateTo(
+                                    insetPx + tabWidthPx * index,
+                                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+                                )
+                            }
                         },
                         onHorizontalDrag = { change, amount ->
                             change.consume()
-                            val maxOffset = size.width - tabWidthPx + horizontalInsetPx
-                            dragOffsetPx = (dragOffsetPx + amount).coerceIn(horizontalInsetPx, maxOffset)
+                            val maxOffset = (size.width - tabWidthPx + insetPx).coerceAtLeast(insetPx)
+                            lensOffset.snapTo((lensOffset.value + amount).coerceIn(insetPx, maxOffset))
                         }
                     )
                 }
@@ -304,7 +270,10 @@ internal fun LiquidDock(
                 }
             }
             if (showSearch) {
-                Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable { onSearch() }, contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable { onSearch() },
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(Icons.Default.Search, contentDescription = "Search", tint = obsidianSecondary())
                 }
             }
