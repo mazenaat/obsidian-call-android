@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -189,7 +190,7 @@ internal fun LiquidDock(
 
     BoxWithConstraints(
         modifier.fillMaxWidth()
-            .padding(horizontal = if (showSearch) 18.dp else 0.dp, vertical = 8.dp)
+            .padding(horizontal = if (showSearch) 18.dp else 0.dp)
             .height(68.dp)
     ) {
         val slotCount = if (showSearch) 4 else 3
@@ -245,7 +246,7 @@ internal fun LiquidDock(
         )
 
         Box(
-            Modifier.offset { IntOffset(lensPosition.roundToInt(), 0) }
+            Modifier.graphicsLayer { translationX = lensPosition }
                 .width(tabWidth - 10.dp).fillMaxHeight().padding(vertical = 5.dp)
                 .clip(CircleShape)
                 .background(if (LocalObsidianDark.current) Color(0xFF514A41) else Color(0xFFD4C9B8))
