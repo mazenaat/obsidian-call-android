@@ -328,7 +328,7 @@ private fun MainShell(
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .navigationBarsPadding()
-                .then(if (searchFocused) Modifier.imePadding() else Modifier)
+                .imePadding()
                 .padding(horizontal = 18.dp)
                 .height(84.dp),
             contentAlignment = Alignment.BottomCenter
@@ -398,8 +398,30 @@ private fun MainShell(
                             search = ""
                             searchOpen = true
                         },
-                        showSearch = true
+                        showSearch = false
                     )
+                    AnimatedVisibility(
+                        visible = screen == Screen.Recents || screen == Screen.Contacts,
+                        enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
+                            scaleIn(initialScale = 0.75f, animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)),
+                        exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
+                            scaleOut(targetScale = 0.75f, animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
+                    ) {
+                        Surface(
+                            onClick = {
+                                search = ""
+                                searchOpen = true
+                            },
+                            modifier = Modifier.size(68.dp),
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = if (isDark) Color(0xFF262320) else Color(0xFFECE7DE),
+                            shadowElevation = 5.dp
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Search, "Search", tint = Color(0xFFD4AF37))
+                            }
+                        }
+                    }
                 }
             }
         }
