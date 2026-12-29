@@ -324,7 +324,8 @@ private fun MainShell(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .navigationBarsPadding()
                 .then(if (searchFocused) Modifier.imePadding() else Modifier)
-                .padding(horizontal = 18.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp)
+                .height(84.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
             AnimatedVisibility(
@@ -336,7 +337,7 @@ private fun MainShell(
                     scaleOut(targetScale = .98f, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth().height(68.dp)
+                    modifier = Modifier.fillMaxWidth().height(84.dp)
                         .hazeEffect(state = hazeState, style = HazeStyle(if (isDark) Color(0xFF242220).copy(alpha = .48f) else Color.White.copy(alpha = .22f), HazeTint(Color.White.copy(alpha = if (isDark) .12f else .34f)), 26.dp)),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
                     color = if (isDark) Color(0xFF262320).copy(alpha = .94f) else Color.White.copy(alpha = .86f),
