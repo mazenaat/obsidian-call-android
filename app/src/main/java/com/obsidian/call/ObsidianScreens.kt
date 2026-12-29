@@ -12,6 +12,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +32,13 @@ import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
@@ -53,33 +62,44 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 internal fun DialpadPage(
     number: String,
     contacts: List<PhoneContact>,
+    recents: List<RecentCall>,
+    hapticsEnabled: Boolean,
     add: (String) -> Unit,
     del: () -> Unit,
     call: () -> Unit,
     hazeState: HazeState,
     searchQuery: String = "",
-    selectContact: (String) -> Unit = add
+    selectContact: (String) -> Unit = add,
+    clearAll: () -> Unit
 ) {
     val digits = number.filter(Char::isDigit)
-    val matches = when {
-        searchQuery.isNotBlank() -> contacts.filter {
-            it.name.contains(searchQuery, true) || it.number.contains(searchQuery)
-        }.take(4)
-        number.isNotBlank() -> contacts.filter {
-            it.number.filter(Char::isDigit).contains(digits) || it.name.contains(number, true)
-        }.take(4)
-        else -> emptyList()
+    val suggestions = remember(number, contacts, recents, searchQuery) {
+        if (digits.isBlank()) emptyList() else {
+            val all = contacts.map { it.name to it.number } + recents.map { it.name to it.number }
+            all.filter { it.second.filter(Char::isDigit).startsWith(digits) }
+                .groupBy { it.second.filter(Char::isDigit) }
+                .map { (normalized, rows) ->
+                    val recentRows = recents.filter { it.number.filter(Char::isDigit) == normalized }
+                    DialSuggestion(
+                        name = rows.firstOrNull { it.first.isNotBlank() }?.first ?: normalized,
+                        number = rows.firstOrNull()?.second ?: normalized,
+                        callCount = recentRows.size,
+                        lastUsed = recentRows.maxOfOrNull { it.date } ?: 0L
+                    )
+                }
+                .sortedWith(compareByDescending<DialSuggestion> { it.callCount }
+                    .thenByDescending { it.lastUsed }
+                    .thenBy { it.name.lowercase() })
+                .take(4)
+        }
     }
-    val haptics = LocalHapticFeedback.current
-    val ghostSuffix = if (number.isNotEmpty()) {
-        val firstSuggestedDigits = matches.firstOrNull()?.number?.filter(Char::isDigit).orEmpty()
-        if (firstSuggestedDigits.startsWith(digits) && firstSuggestedDigits.length > digits.length) {
-            firstSuggestedDigits.substring(digits.length)
-        } else null
-    } else null
+    val ghostSuffix = suggestions.firstOrNull()?.number?.filter(Char::isDigit)?.let { candidate ->
+        if (candidate.startsWith(digits) && candidate.length > digits.length) candidate.substring(digits.length) else null
+    }
 
     Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -107,34 +127,32 @@ internal fun DialpadPage(
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     if (number.isNotEmpty()) {
                         Box(
-                            Modifier.size(40.dp).clip(CircleShape)
-                                .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .20f), HazeTint(Color.White.copy(alpha = .32f)), 18.dp))
-                                .background(Color.White.copy(alpha = if (LocalObsidianDark.current) .10f else .48f)).border(1.dp, Color.White.copy(alpha = .85f), CircleShape)
-                                .clickable { del() },
+                            Modifier.size(width = 46.dp, height = 38.dp).clip(RoundedCornerShape(12.dp))
+                                .background(if (LocalObsidianDark.current) Color(0xFF302C27) else Color(0xFFE7E0D5))
+                                .combinedClickable(onClick = del, onLongClick = { clearAll() }),
                             contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Default.Backspace, "Delete", tint = obsidianPrimary(), modifier = Modifier.size(18.dp)) }
+                        ) { Icon(Icons.Default.Backspace, "Delete one digit; hold to clear", tint = obsidianPrimary(), modifier = Modifier.size(18.dp)) }
                     }
                 }
             }
             androidx.compose.animation.AnimatedVisibility(
-                visible = matches.isNotEmpty(),
+                visible = suggestions.isNotEmpty(),
                 enter = fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
                     slideInVertically(initialOffsetY = { -it / 12 }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)),
                 exit = fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
                     slideOutVertically(targetOffsetY = { -it / 12 }, animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
             ) {
                 Column(Modifier.fillMaxWidth().animateContentSize(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    matches.forEach { contact ->
+                    suggestions.forEach { suggestion ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = if (LocalObsidianDark.current) .10f else .50f))
-                                .border(1.dp, Color.White.copy(alpha = .80f), RoundedCornerShape(16.dp)).clickable { selectContact(contact.number) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (LocalObsidianDark.current) Color(0xFF292622) else Color(0xFFEDE7DD)).clickable { selectContact(suggestion.number) }.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Avatar(contact.name)
+                            Avatar(suggestion.name)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(contact.name, fontSize = 13.sp, color = obsidianPrimary())
-                                Text(contact.number, fontSize = 11.sp, color = obsidianSecondary())
+                                Text(suggestion.name, fontSize = 13.sp, color = obsidianPrimary())
+                                Text(suggestion.number, fontSize = 11.sp, color = obsidianSecondary())
                             }
                             Icon(Icons.Default.Call, null, tint = obsidianSecondary(), modifier = Modifier.size(17.dp))
                         }
@@ -151,17 +169,16 @@ internal fun DialpadPage(
             keys.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { (digit, letters) ->
-                        GlassKey(digit, letters, { add(digit) }, hazeState, Modifier.weight(1f))
+                        GlassKey(digit, letters, { add(digit) }, hazeState, hapticsEnabled, Modifier.weight(1f))
                     }
                 }
             }
         }
         Spacer(Modifier.height(14.dp))
         Box(
-            Modifier.size(84.dp).clip(CircleShape)
+            Modifier.size(84.dp).shadow(10.dp, CircleShape).clip(CircleShape)
                 .hazeEffect(state = hazeState, style = HazeStyle(Color(0xFF35C58C).copy(alpha = .12f), HazeTint(Color(0xFF6FE2B5).copy(alpha = .18f)), 30.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xFF8CE8C5).copy(alpha = .52f), Color(0xFF20B981).copy(alpha = .38f))))
-                .border(1.4.dp, Color.White.copy(alpha = .92f), CircleShape)
                 .clickable { call() },
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Default.Call, "Call", tint = Color.White, modifier = Modifier.size(32.dp)) }
@@ -174,6 +191,7 @@ private fun GlassKey(
     letters: String,
     click: () -> Unit,
     hazeState: HazeState,
+    hapticsEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -202,7 +220,7 @@ private fun GlassKey(
             .background(Brush.verticalGradient(if (LocalObsidianDark.current) listOf(Color(0xFF38332D).copy(alpha = .82f), Color(0xFF242220).copy(alpha = .90f)) else listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .14f))))
             .border(1.dp, Brush.linearGradient(if (LocalObsidianDark.current) listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .18f)) else listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .50f))), keyShape)
             .clickable(interactionSource = interaction, indication = null) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 click()
             },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
