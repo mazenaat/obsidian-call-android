@@ -255,7 +255,7 @@ internal fun LiquidDock(
                         onHorizontalDrag = { change, amount ->
                             change.consume()
                             val next = (lensOffset.value + amount).coerceIn(insetPx, maxOffsetPx)
-                            lensOffset.snapTo(next)
+                            scope.launch { lensOffset.snapTo(next) }
                         }
                     )
                 }
