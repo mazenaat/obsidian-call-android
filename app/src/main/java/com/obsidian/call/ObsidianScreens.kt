@@ -63,26 +63,49 @@ internal fun DialpadPage(
         }.take(4)
         number.isNotBlank() -> contacts.filter {
             it.number.filter(Char::isDigit).contains(digits) || it.name.contains(number, true)
-        }.take(3)
+        }.take(4)
         else -> emptyList()
     }
+    val ghostSuffix = if (number.isNotEmpty()) {
+        val firstSuggestedDigits = matches.firstOrNull()?.number?.filter(Char::isDigit).orEmpty()
+        if (firstSuggestedDigits.startsWith(digits) && firstSuggestedDigits.length > digits.length) {
+            firstSuggestedDigits.substring(digits.length)
+        } else null
+    } else null
 
     Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            Row(
+                Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Spacer(Modifier.size(48.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     if (number.isNotEmpty()) {
-                        Text(number, color = obsidianPrimary(), fontSize = if (number.length > 13) 30.sp else 42.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(number, color = obsidianPrimary(), fontSize = if (number.length > 13) 30.sp else 42.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (!ghostSuffix.isNullOrEmpty()) {
+                                Text(
+                                    ghostSuffix,
+                                    color = obsidianPrimary().copy(alpha = .35f),
+                                    fontSize = if (number.length > 13) 30.sp else 42.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Clip
+                                )
+                            }
+                        }
                     }
                 }
-                if (number.isNotEmpty()) {
-                    Box(
-                        Modifier.size(40.dp).clip(CircleShape)
-                            .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .20f), HazeTint(Color.White.copy(alpha = .32f)), 18.dp))
-                            .background(Color.White.copy(alpha = if (LocalObsidianDark.current) .10f else .48f)).border(1.dp, Color.White.copy(alpha = .85f), CircleShape)
-                            .clickable { del() },
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Default.Backspace, "Delete", tint = obsidianPrimary(), modifier = Modifier.size(18.dp)) }
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    if (number.isNotEmpty()) {
+                        Box(
+                            Modifier.size(40.dp).clip(CircleShape)
+                                .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .20f), HazeTint(Color.White.copy(alpha = .32f)), 18.dp))
+                                .background(Color.White.copy(alpha = if (LocalObsidianDark.current) .10f else .48f)).border(1.dp, Color.White.copy(alpha = .85f), CircleShape)
+                                .clickable { del() },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Default.Backspace, "Delete", tint = obsidianPrimary(), modifier = Modifier.size(18.dp)) }
+                    }
                 }
             }
             if (matches.isNotEmpty()) {
@@ -107,9 +130,12 @@ internal fun DialpadPage(
         }
         Spacer(Modifier.weight(1f))
         val keys = listOf("1" to "", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "*" to "", "0" to "+", "#" to "")
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             keys.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     row.forEach { (digit, letters) -> GlassKey(digit, letters, { add(digit) }, hazeState) }
                 }
             }
@@ -132,7 +158,7 @@ private fun GlassKey(n: String, letters: String, click: () -> Unit, hazeState: H
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) .92f else 1f, label = "key-press")
     Column(
-        Modifier.size(78.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
+        Modifier.size(86.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
             .hazeEffect(state = hazeState, style = HazeStyle(Color.White.copy(alpha = .14f), HazeTint(Color.White.copy(alpha = .28f)), 26.dp))
             .background(Brush.verticalGradient(if (LocalObsidianDark.current) listOf(Color(0xFF38332D).copy(alpha = .82f), Color(0xFF242220).copy(alpha = .90f)) else listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .14f))))
             .border(1.dp, Brush.linearGradient(if (LocalObsidianDark.current) listOf(Color.White.copy(alpha = .28f), Color.White.copy(alpha = .08f), Color.White.copy(alpha = .18f)) else listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .50f))), CircleShape)
