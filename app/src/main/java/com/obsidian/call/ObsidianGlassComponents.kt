@@ -234,12 +234,6 @@ internal fun LiquidDock(
                                 .toInt().coerceIn(0, tabs.lastIndex)
                             onSelect(tabs[index].first)
                             dragging = false
-                            scope.launch {
-                                lensOffset.animateTo(
-                                    insetPx + tabWidthPx * index,
-                                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
-                                )
-                            }
                         },
                         onHorizontalDrag = { change, amount ->
                             change.consume()
