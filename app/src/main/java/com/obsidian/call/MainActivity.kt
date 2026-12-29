@@ -26,7 +26,7 @@ import androidx.compose.material3.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.isSystemInDarkTheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.filled.Search
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
