@@ -75,7 +75,7 @@ internal fun Avatar(name: String) {
             .size(40.dp)
             .clip(CircleShape)
             .background(if (LocalObsidianDark.current) Color(0xFF39332D) else Color(0xFFF3DDD2).copy(alpha = .85f))
-            .border(0.8.dp, Color.White.copy(alpha = .85f), CircleShape),
+            .border(0.8.dp, Color.White.copy(alpha = if (LocalObsidianDark.current) .22f else .85f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(initial, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = obsidianPrimary())
