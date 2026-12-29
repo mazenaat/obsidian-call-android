@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -131,7 +132,8 @@ private fun MainShell(
                     { number += it },
                     { if (number.isNotEmpty()) number = number.dropLast(1) },
                     { call(number) },
-                    hazeState
+                    hazeState,
+                    search
                 )
 
                 Screen.Recents -> RecentsPage(
