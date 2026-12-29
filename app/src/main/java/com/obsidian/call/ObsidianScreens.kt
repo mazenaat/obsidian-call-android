@@ -235,7 +235,7 @@ internal fun RecentsPage(
         recentSections, blockedNumbers, spamNumbers, filter, search
     ) {
         kotlinx.coroutines.delay(120)
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
 
         recentSections.mapNotNull { section ->
             val groups = section.groups.mapNotNull { group ->
@@ -420,7 +420,7 @@ internal fun ContactsPage(
     var historyContact by remember { mutableStateOf<PhoneContact?>(null) }
     val filtered by produceState(initialValue = contacts, contacts, search) {
         kotlinx.coroutines.delay(120)
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             contacts.filter { search.isBlank() || it.name.contains(search, true) || it.number.contains(search) }
         }
     }
@@ -490,7 +490,7 @@ internal fun SearchPage(
 ) {
     val matchedContacts by produceState(initialValue = contacts, query, contacts) {
         kotlinx.coroutines.delay(120)
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             if (query.isBlank()) contacts else contacts.filter {
                 it.name.contains(query, true) || it.number.contains(query)
             }
@@ -498,7 +498,7 @@ internal fun SearchPage(
     }
     val matchedRecents by produceState(initialValue = recents, query, recents) {
         kotlinx.coroutines.delay(120)
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             if (query.isBlank()) recents else recents.filter {
                 it.name.contains(query, true) || it.number.contains(query) || it.type.contains(query, true)
             }
