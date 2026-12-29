@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,36 +47,22 @@ import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+internal val LocalObsidianDark = staticCompositionLocalOf { false }
+@Composable internal fun obsidianPrimary(): Color = if (LocalObsidianDark.current) Color(0xFFF1ECE4) else obsidianPrimary()
+@Composable internal fun obsidianSecondary(): Color = if (LocalObsidianDark.current) Color(0xFFB8B0A5) else obsidianSecondary()
+
 @Composable
-internal fun ObsidianBackdrop(hazeState: HazeState) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .hazeSource(state = hazeState)
-            .background(Color(0xFFF6F2EA))
-    ) {
+internal fun ObsidianBackdrop(hazeState: HazeState, isDark: Boolean = LocalObsidianDark.current) {
+    val base = if (isDark) Color(0xFF141312) else Color(0xFFF6F2EA)
+    Box(Modifier.fillMaxSize().hazeSource(state = hazeState).background(base)) {
         Canvas(Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x66E6B89C), Color.Transparent),
-                    center = Offset(size.width * 0.82f, size.height * 0.43f),
-                    radius = size.width * 0.78f
-                )
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x66E9D3B4), Color.Transparent),
-                    center = Offset(size.width * 0.12f, size.height * 0.62f),
-                    radius = size.width * 0.72f
-                )
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x55BFD8D5), Color.Transparent),
-                    center = Offset(size.width * 0.76f, size.height * 0.82f),
-                    radius = size.width * 0.58f
-                )
-            )
+            val radius = maxOf(size.width, size.height) * 1.65f
+            val warm = if (isDark) Color(0x183B3028) else Color(0x35E6B89C)
+            val sand = if (isDark) Color(0x142E2A22) else Color(0x35E9D3B4)
+            val cool = if (isDark) Color(0x10233130) else Color(0x28BFD8D5)
+            drawRect(brush = Brush.radialGradient(listOf(warm, Color.Transparent), Offset(size.width * .82f, size.height * .34f), radius))
+            drawRect(brush = Brush.radialGradient(listOf(sand, Color.Transparent), Offset(size.width * .12f, size.height * .64f), radius * .92f))
+            drawRect(brush = Brush.radialGradient(listOf(cool, Color.Transparent), Offset(size.width * .76f, size.height * .88f), radius * .84f))
         }
     }
 }
@@ -154,12 +141,12 @@ internal fun SwipeActionGlassCard(
                     )
                 )
                 .background(
-                    Brush.verticalGradient(listOf(Color.White.copy(alpha = .48f), Color.White.copy(alpha = .18f)))
+                    Brush.verticalGradient(listOf(if (LocalObsidianDark.current) Color(0xFF252321).copy(alpha = .86f) else Color.White.copy(alpha = .48f), Color.White.copy(alpha = .18f)))
                 )
                 .border(
                     1.dp,
                     Brush.linearGradient(
-                        listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), Color.White.copy(alpha = .48f))
+                        listOf(Color.White.copy(alpha = .92f), Color.White.copy(alpha = .20f), if (LocalObsidianDark.current) Color(0xFF252321).copy(alpha = .86f) else Color.White.copy(alpha = .48f))
                     ),
                     RoundedCornerShape(20.dp)
                 )
@@ -194,7 +181,8 @@ internal fun LiquidDock(
     onSelect: (Screen) -> Unit,
     modifier: Modifier,
     hazeState: HazeState,
-    onSearch: () -> Unit
+    onSearch: () -> Unit,
+    showSearch: Boolean = true
 ) {
     val tabs = listOf(
         Screen.Dialpad to Icons.Default.Dialpad,
@@ -222,7 +210,7 @@ internal fun LiquidDock(
                 )
             }
     ) {
-        val tabWidth = maxWidth / 4
+        val tabWidth = maxWidth / if (showSearch) 4 else 3
         val selectedIndex = tabs.indexOfFirst { it.first == active }.coerceAtLeast(0)
         val lensOffset by animateDpAsState(targetValue = tabWidth * selectedIndex + 5.dp, label = "dock-lens")
 
@@ -238,8 +226,8 @@ internal fun LiquidDock(
                         blurRadius = 26.dp
                     )
                 )
-                .background(Color.White.copy(alpha = .48f))
-                .border(1.dp, Color.White.copy(alpha = .86f), CircleShape)
+                .background(if (LocalObsidianDark.current) Color(0xFF252321).copy(alpha = .86f) else Color.White.copy(alpha = .48f))
+                .border(1.dp, Color.White.copy(alpha = if (LocalObsidianDark.current) .22f else .86f), CircleShape)
         )
 
         Box(
@@ -249,7 +237,7 @@ internal fun LiquidDock(
                 .fillMaxHeight()
                 .padding(vertical = 5.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = .68f))
+                .background(if (LocalObsidianDark.current) Color(0xFF514A41).copy(alpha = .82f) else Color.White.copy(alpha = .68f))
                 .border(1.dp, Color.White.copy(alpha = .95f), CircleShape)
         )
 
@@ -267,16 +255,11 @@ internal fun LiquidDock(
                     Icon(
                         icon,
                         contentDescription = screen.name,
-                        tint = if (isActive) Color(0xFF1F1D1A) else Color(0xFF6B655D)
+                        tint = if (isActive) obsidianPrimary() else obsidianSecondary()
                     )
                 }
             }
-            Box(
-                Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable { onSearch() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Search, contentDescription = "Search", tint = Color(0xFF6B655D))
-            }
+            if (showSearch) Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable { onSearch() }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Search, contentDescription = "Search", tint = obsidianSecondary()) }
         }
     }
 }
