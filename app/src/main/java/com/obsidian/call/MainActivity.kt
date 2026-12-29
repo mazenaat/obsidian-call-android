@@ -196,7 +196,8 @@ private fun MainShell(
                     { call(number) },
                     hazeState,
                     "",
-                    { selected -> number = selected }
+                    { selected -> number = selected },
+                    { number = "" }
                 )
 
                 Screen.Recents -> RecentsPage(
