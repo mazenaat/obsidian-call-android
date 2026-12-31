@@ -13,6 +13,10 @@ import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -113,20 +117,31 @@ private fun ObsidianNativeApp() {
         }
     }
 
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        preferences.edit().putBoolean("initial_permissions_requested", true).apply()
+        refresh++
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refresh++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Request the app's core runtime permissions once, on the first launch.
     LaunchedEffect(Unit) {
         if (!preferences.getBoolean("initial_permissions_requested", false)) {
-            preferences.edit().putBoolean("initial_permissions_requested", true).apply()
             val requiredPermissions = arrayOf(
                 Manifest.permission.READ_CONTACTS,
-                Manifest.permission.READ_CALL_LOG,
-                Manifest.permission.CALL_PHONE
+                Manifest.permission.READ_CALL_LOG
             )
             val missingPermissions = requiredPermissions.filterNot { hasPermission(context, it) }
             if (missingPermissions.isNotEmpty()) {
                 permissions.launch(missingPermissions.toTypedArray())
+            } else {
+                preferences.edit().putBoolean("initial_permissions_requested", true).apply()
             }
         }
     }
@@ -184,7 +199,7 @@ private fun ObsidianNativeApp() {
 
     MaterialTheme(colorScheme = if (isDark) darkColorScheme() else lightColorScheme()) {
         CompositionLocalProvider(LocalObsidianDark provides isDark) {
-            val askPermissions = { permissions.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.CALL_PHONE)) }
+            val askPermissions = { permissions.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG)) }
             if (settingsOpen) SettingsSheet(
                 onClose = { settingsOpen = false },
                 themeMode = themeMode,
@@ -197,7 +212,14 @@ private fun ObsidianNativeApp() {
                 onShowCallCountsChange = { enabled -> showCallCounts = enabled; preferences.edit().putBoolean("show_call_counts", enabled).apply() }
             )
             else MainShell(
-                contacts, { contacts = it }, recents, { recents = it }, recentSections, dialSuggestions, dataLoading, dataLoadError, askPermissions, isDark,
+                contacts, { contacts = it }, recents, { updated ->
+                    recents = updated
+                    val snapshot = updated
+                    kotlinx.coroutines.MainScope().launch {
+                        val sections = withContext(Dispatchers.IO) { buildRecentDaySections(snapshot) }
+                        recentSections = sections
+                    }
+                }, recentSections, dialSuggestions, dataLoading, dataLoadError, askPermissions, isDark,
                 blockedNumbers, { number -> blockedNumbers = blockedNumbers + number; preferences.edit().putStringSet("blocked_numbers", blockedNumbers).apply() },
                 { number -> blockedNumbers = blockedNumbers - number; preferences.edit().putStringSet("blocked_numbers", blockedNumbers).apply() },
                 spamNumbers, { number -> spamNumbers = spamNumbers + number; preferences.edit().putStringSet("spam_numbers", spamNumbers).apply() },
@@ -274,6 +296,7 @@ private fun MainShell(
                 )
             }
 
+            Spacer(Modifier.height(48.dp)) // Preserve the original top-control slot after removing the duplicate menu.
             androidx.compose.animation.AnimatedContent(
                 targetState = screen,
                 label = "dialer_screen_transition"
@@ -319,8 +342,14 @@ private fun MainShell(
                     ::call,
                     ::message,
                     ::copyNumber,
-                    { updated -> onContactsChange(contacts.map { if (it.id == updated.id) updated else it }) },
-                    { target -> onContactsChange(contacts.filterNot { it.id == target.id }) },
+                    { updated ->
+                        val uri = android.provider.ContactsContract.Contacts.CONTENT_URI.buildUpon().appendPath(updated.id).build()
+                        context.startActivity(Intent(Intent.ACTION_EDIT, uri))
+                    },
+                    { target ->
+                        val uri = android.provider.ContactsContract.Contacts.CONTENT_URI.buildUpon().appendPath(target.id).build()
+                        context.startActivity(Intent(Intent.ACTION_DELETE, uri))
+                    },
                     blockedNumbers,
                     onBlock,
                     onUnblock
@@ -349,7 +378,9 @@ private fun MainShell(
             Box(Modifier.width(menuWidth).height(56.dp).graphicsLayer { alpha = 1f - searchProgress }.clip(androidx.compose.foundation.shape.CircleShape).background(dockSurface).clickable(enabled = !searchOpen, indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { openSettings() }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Menu, "Settings", tint = activeIcon, modifier = Modifier.size(24.dp)) }
             Spacer(Modifier.width(menuGap))
             Box(Modifier.weight(1f).height(68.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dockSurface), contentAlignment = Alignment.Center) {
-                LiquidDock(active = screen, onSelect = { selected -> if (selected == Screen.Search) { searchReturnScreen = screen; search = ""; searchOpen = true; screen = Screen.Search } else { screen = selected; search = ""; searchOpen = false } }, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - searchProgress }, hazeState = hazeState, onSearch = {}, showSearch = false)
+                if (!searchOpen) {
+                    LiquidDock(active = screen, onSelect = { selected -> if (selected == Screen.Search) { searchReturnScreen = screen; search = ""; searchOpen = true; screen = Screen.Search } else { screen = selected; search = ""; searchOpen = false } }, modifier = Modifier.fillMaxSize(), hazeState = hazeState, onSearch = {}, showSearch = false)
+                }
                 Row(Modifier.fillMaxSize().graphicsLayer { alpha = searchProgress; scaleX = 0.12f + 0.88f * searchProgress; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f) }.padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Search, "Search", tint = activeIcon, modifier = Modifier.size(23.dp)); Spacer(Modifier.width(10.dp))
                     androidx.compose.foundation.text.BasicTextField(value = search, onValueChange = { search = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A), fontSize = 15.sp), modifier = Modifier.weight(1f).onFocusChanged { searchFocused = it.isFocused }, enabled = searchOpen, decorationBox = { inner -> if (search.isEmpty()) Text("Search contacts, numbers, call history...", color = if (isDark) Color(0xFFB8B0A5) else Color(0xFF6B655D), maxLines = 1); inner() })
@@ -374,7 +405,9 @@ private fun MainShell(
                                 screen = searchReturnScreen
                             } else {
                                 runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_INSERT).setType(android.provider.ContactsContract.Contacts.CONTENT_TYPE))
+                                    val insert = Intent(Intent.ACTION_INSERT).setType(android.provider.ContactsContract.Contacts.CONTENT_TYPE)
+                                    if (number.isNotBlank()) insert.putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, number.trim())
+                                    context.startActivity(insert)
                                 }
                             }
                         }.wrapContentSize().size(24.dp)
