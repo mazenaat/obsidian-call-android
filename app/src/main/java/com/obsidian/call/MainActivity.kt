@@ -36,6 +36,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -206,6 +208,7 @@ private fun MainShell(
     var number by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
+    var searchReturnScreen by remember { mutableStateOf(Screen.Dialpad) }
     val keyboard = LocalSoftwareKeyboardController.current
     var searchFocused by remember { mutableStateOf(false) }
     LaunchedEffect(searchOpen) {
@@ -334,127 +337,22 @@ private fun MainShell(
             }
         }
 
-        // Persistent bottom host: navigation, search affordance and search field stay
-        // outside the animated page content and share one inset-aware anchor.
-        val showSearch = screen == Screen.Recents || screen == Screen.Contacts
-        val searchProgress by androidx.compose.animation.core.animateFloatAsState(
-            targetValue = if (searchOpen && showSearch) 1f else 0f,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
-            label = "bottom_search_progress"
-        )
-        val searchAvailability by androidx.compose.animation.core.animateFloatAsState(
-            targetValue = if (showSearch) 1f else 0f,
-            animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f),
-            label = "bottom_search_availability"
-        )
+        // Three-part floating dock. Search morphs leftward by collapsing the settings circle.
+        val searchProgress by androidx.compose.animation.core.animateFloatAsState(targetValue = if (searchOpen) 1f else 0f, animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f), label = "bottom_search_progress")
+        val menuWidth by androidx.compose.animation.core.animateDpAsState(targetValue = if (searchOpen) 0.dp else 56.dp, animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f), label = "bottom_menu_width")
         val dockSurface = if (isDark) Color(0xFF252321) else Color(0xFFECE7DE)
         val activeIcon = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A)
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = 18.dp, vertical = 8.dp)
-                .height(68.dp)
-                .shadow(6.dp, androidx.compose.foundation.shape.CircleShape)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(dockSurface),
-            contentAlignment = Alignment.Center
-        ) {
-            LiquidDock(
-                active = screen,
-                onSelect = { selected ->
-                    screen = selected
-                    search = ""
-                    searchOpen = false
-                },
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    alpha = (1f - searchProgress).coerceIn(0f, 1f)
-                    scaleX = 1f - (0.22f * searchAvailability)
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                },
-                hazeState = hazeState,
-                onSearch = {},
-                showSearch = false
-            )
-
-            Box(
-                Modifier.align(Alignment.CenterEnd).padding(end = 6.dp).size(56.dp)
-                    .graphicsLayer {
-                        alpha = searchAvailability * (1f - searchProgress)
-                        scaleX = 0.92f + 0.08f * searchAvailability
-                        scaleY = 0.92f + 0.08f * searchAvailability
-                    }
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .clickable(
-                        enabled = showSearch && !searchOpen,
-                        indication = null,
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    ) {
-                        search = ""
-                        searchOpen = true
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Search, "Search", tint = activeIcon, modifier = Modifier.size(24.dp))
-            }
-
-            Box(
-                Modifier.align(Alignment.CenterEnd).fillMaxWidth().height(56.dp)
-                    .graphicsLayer {
-                        alpha = searchProgress
-                        scaleX = 0.08f + 0.92f * searchProgress
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
-                    }
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(dockSurface)
-                    .border(
-                        1.dp,
-                        if (isDark) Color.White.copy(alpha = .12f) else Color(0xFF1F1D1A).copy(alpha = .10f),
-                        androidx.compose.foundation.shape.CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    Modifier.fillMaxSize().padding(start = 16.dp, end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Search, "Search", tint = activeIcon, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(10.dp))
-                    androidx.compose.foundation.text.BasicTextField(
-                        value = search,
-                        onValueChange = { search = it },
-                        singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            color = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A),
-                            fontSize = 15.sp
-                        ),
-                        modifier = Modifier.weight(1f).graphicsLayer {
-                            alpha = ((searchProgress - .12f) / .88f).coerceIn(0f, 1f)
-                        },
-                        enabled = searchOpen,
-                        decorationBox = { inner ->
-                            if (search.isEmpty()) Text(
-                                if (screen == Screen.Recents) "Search call history..." else "Search contacts...",
-                                color = if (isDark) Color(0xFFB8B0A5) else Color(0xFF6B655D),
-                                maxLines = 1
-                            )
-                            inner()
-                        }
-                    )
-                    Box(
-                        Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                            .clickable(
-                                enabled = searchOpen,
-                                indication = null,
-                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                            ) {
-                                keyboard?.hide()
-                                search = ""
-                                searchOpen = false
-                            },
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Default.Close, "Close search", tint = activeIcon) }
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().then(if (searchFocused) Modifier.imePadding() else Modifier).padding(horizontal = 18.dp, vertical = 8.dp).height(68.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(menuWidth).height(56.dp).graphicsLayer { alpha = 1f - searchProgress }.clip(androidx.compose.foundation.shape.CircleShape).background(dockSurface).clickable(enabled = !searchOpen, indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { openSettings() }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Menu, "Settings", tint = activeIcon, modifier = Modifier.size(24.dp)) }
+            Box(Modifier.weight(1f).height(68.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dockSurface), contentAlignment = Alignment.Center) {
+                LiquidDock(active = screen, onSelect = { selected -> if (selected == Screen.Search) { searchReturnScreen = screen; search = ""; searchOpen = true; screen = Screen.Search } else { screen = selected; search = ""; searchOpen = false } }, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - searchProgress }, hazeState = hazeState, onSearch = {}, showSearch = false)
+                Row(Modifier.fillMaxSize().graphicsLayer { alpha = searchProgress; scaleX = 0.12f + 0.88f * searchProgress; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f) }.padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Search, "Search", tint = activeIcon, modifier = Modifier.size(23.dp)); Spacer(Modifier.width(10.dp))
+                    androidx.compose.foundation.text.BasicTextField(value = search, onValueChange = { search = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A), fontSize = 15.sp), modifier = Modifier.weight(1f).onFocusChanged { searchFocused = it.isFocused }, enabled = searchOpen, decorationBox = { inner -> if (search.isEmpty()) Text("Search contacts, numbers, call history...", color = if (isDark) Color(0xFFB8B0A5) else Color(0xFF6B655D), maxLines = 1); inner() })
                 }
+            }
+            Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dockSurface).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { if (searchOpen) { keyboard?.hide(); searchFocused = false; search = ""; searchOpen = false; screen = searchReturnScreen } else runCatching { context.startActivity(Intent(Intent.ACTION_INSERT).setType(android.provider.ContactsContract.Contacts.CONTENT_TYPE)) } }, contentAlignment = Alignment.Center) {
+                androidx.compose.animation.AnimatedContent(targetState = searchOpen, label = "right_dock_action") { closing -> Icon(if (closing) Icons.Default.Close else Icons.Default.Add, if (closing) "Close search" else "Add contact", tint = activeIcon, modifier = Modifier.size(24.dp)) }
             }
         }
 
