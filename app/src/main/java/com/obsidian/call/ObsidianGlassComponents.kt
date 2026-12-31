@@ -98,20 +98,14 @@ internal fun SwipeActionGlassCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val offsetX = remember { Animatable(0f) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
     val threshold = 160f
 
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
         Row(
             Modifier
                 .matchParentSize()
-                .background(
-                    when {
-                        offsetX.value > 0f -> Color(0xFF28B478).copy(alpha = .24f)
-                        offsetX.value < 0f -> Color(0xFF3E8ED0).copy(alpha = .24f)
-                        else -> Color.Transparent
-                    }
-                )
+                .background(Color.Transparent)
                 .padding(horizontal = 18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -134,35 +128,31 @@ internal fun SwipeActionGlassCard(
 
         Box(
             Modifier
-                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .graphicsLayer { translationX = dragOffset }
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .hazeEffect(
-                    state = hazeState,
-                    style = HazeStyle(
-                        backgroundColor = if (LocalObsidianDark.current) Color(0xFF242220).copy(alpha = .55f) else Color.White.copy(alpha = .20f),
-                        tint = HazeTint(Color.White.copy(alpha = if (LocalObsidianDark.current) .12f else .35f)),
-                        blurRadius = 24.dp
-                    )
-                )
+                // Keep the translucent glass treatment without per-row blur in scrolling lists.
                 .background(
                     Brush.verticalGradient(if (LocalObsidianDark.current) listOf(Color(0xFF38332D).copy(alpha = .82f), Color(0xFF242220).copy(alpha = .88f)) else listOf(Color.White.copy(alpha = .48f), Color.White.copy(alpha = .18f)))
                 )
-                .pointerInput(Unit) {
+                .pointerInput(onSwipeLeftToRight, onSwipeRightToLeft) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
+                            val completedOffset = dragOffset
+                            if (completedOffset > threshold) onSwipeLeftToRight()
+                            else if (completedOffset < -threshold) onSwipeRightToLeft()
                             scope.launch {
-                                when {
-                                    offsetX.value > threshold -> onSwipeLeftToRight()
-                                    offsetX.value < -threshold -> onSwipeRightToLeft()
+                                val start = dragOffset
+                                val anim = Animatable(start)
+                                anim.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow)) {
+                                    dragOffset = value
                                 }
-                                offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
                             }
                         },
-                        onHorizontalDrag = { _, dragAmount ->
-                            scope.launch {
-                                offsetX.snapTo((offsetX.value + dragAmount).coerceIn(-240f, 240f))
-                            }
+                        onDragCancel = { dragOffset = 0f },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            dragOffset = (dragOffset + dragAmount).coerceIn(-240f, 240f)
                         }
                     )
                 }
