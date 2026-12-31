@@ -185,7 +185,7 @@ internal fun LiquidDock(
     val tabs = listOf(
         Screen.Dialpad to Icons.Default.Dialpad,
         Screen.Recents to Icons.Default.History,
-        Screen.Contacts to Icons.Default.Contacts
+        Screen.Search to Icons.Default.Search
     )
     val selectedIndex = tabs.indexOfFirst { it.first == active }.coerceAtLeast(0)
     val scope = rememberCoroutineScope()
