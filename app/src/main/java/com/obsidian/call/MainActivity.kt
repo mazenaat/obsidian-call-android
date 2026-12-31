@@ -340,10 +340,12 @@ private fun MainShell(
         // Three-part floating dock. Search morphs leftward by collapsing the settings circle.
         val searchProgress by androidx.compose.animation.core.animateFloatAsState(targetValue = if (searchOpen) 1f else 0f, animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f), label = "bottom_search_progress")
         val menuWidth by androidx.compose.animation.core.animateDpAsState(targetValue = if (searchOpen) 0.dp else 56.dp, animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f), label = "bottom_menu_width")
+        val menuGap by androidx.compose.animation.core.animateDpAsState(targetValue = if (searchOpen) 0.dp else 10.dp, animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f), label = "bottom_menu_gap")
         val dockSurface = if (isDark) Color(0xFF252321) else Color(0xFFECE7DE)
         val activeIcon = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A)
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().then(if (searchFocused) Modifier.imePadding() else Modifier).padding(horizontal = 18.dp, vertical = 8.dp).height(68.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(menuWidth).height(56.dp).graphicsLayer { alpha = 1f - searchProgress }.clip(androidx.compose.foundation.shape.CircleShape).background(dockSurface).clickable(enabled = !searchOpen, indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { openSettings() }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Menu, "Settings", tint = activeIcon, modifier = Modifier.size(24.dp)) }
+            Spacer(Modifier.width(menuGap))
             Box(Modifier.weight(1f).height(68.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dockSurface), contentAlignment = Alignment.Center) {
                 LiquidDock(active = screen, onSelect = { selected -> if (selected == Screen.Search) { searchReturnScreen = screen; search = ""; searchOpen = true; screen = Screen.Search } else { screen = selected; search = ""; searchOpen = false } }, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - searchProgress }, hazeState = hazeState, onSearch = {}, showSearch = false)
                 Row(Modifier.fillMaxSize().graphicsLayer { alpha = searchProgress; scaleX = 0.12f + 0.88f * searchProgress; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f) }.padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -351,6 +353,7 @@ private fun MainShell(
                     androidx.compose.foundation.text.BasicTextField(value = search, onValueChange = { search = it }, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A), fontSize = 15.sp), modifier = Modifier.weight(1f).onFocusChanged { searchFocused = it.isFocused }, enabled = searchOpen, decorationBox = { inner -> if (search.isEmpty()) Text("Search contacts, numbers, call history...", color = if (isDark) Color(0xFFB8B0A5) else Color(0xFF6B655D), maxLines = 1); inner() })
                 }
             }
+            Spacer(Modifier.width(10.dp))
             Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dockSurface).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { if (searchOpen) { keyboard?.hide(); searchFocused = false; search = ""; searchOpen = false; screen = searchReturnScreen } else runCatching { context.startActivity(Intent(Intent.ACTION_INSERT).setType(android.provider.ContactsContract.Contacts.CONTENT_TYPE)) } }, contentAlignment = Alignment.Center) {
                 androidx.compose.animation.AnimatedContent(targetState = searchOpen, label = "right_dock_action") { closing -> Icon(if (closing) Icons.Default.Close else Icons.Default.Add, if (closing) "Close search" else "Add contact", tint = activeIcon, modifier = Modifier.size(24.dp)) }
             }
