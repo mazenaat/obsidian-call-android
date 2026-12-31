@@ -111,14 +111,14 @@ internal fun SwipeActionGlassCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (offsetX.value > 12f) {
+                if (dragOffset > 12f) {
                     Icon(Icons.Default.Call, null, tint = Color(0xFF1F9E68))
                     Spacer(Modifier.width(4.dp))
                     Text("Call", color = Color(0xFF1F9E68), fontSize = 12.sp)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (offsetX.value < -12f) {
+                if (dragOffset < -12f) {
                     Text("Message", color = Color(0xFF2C72B0), fontSize = 12.sp)
                     Spacer(Modifier.width(4.dp))
                     Icon(Icons.Outlined.ChatBubbleOutline, null, tint = Color(0xFF2C72B0))
