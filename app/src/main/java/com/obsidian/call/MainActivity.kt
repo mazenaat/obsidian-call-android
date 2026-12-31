@@ -356,8 +356,30 @@ private fun MainShell(
                 }
             }
             Spacer(Modifier.width(10.dp))
-            Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dockSurface).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { if (searchOpen) { keyboard?.hide(); searchFocused = false; search = ""; searchOpen = false; screen = searchReturnScreen } else runCatching { context.startActivity(Intent(Intent.ACTION_INSERT).setType(android.provider.ContactsContract.Contacts.CONTENT_TYPE)) } }, contentAlignment = Alignment.Center) {
-                androidx.compose.animation.AnimatedContent(targetState = searchOpen, label = "right_dock_action") { closing -> Icon(if (closing) Icons.Default.Close else Icons.Default.Add, if (closing) "Close search" else "Add contact", tint = activeIcon, modifier = Modifier.size(24.dp)) }
+            Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dockSurface), contentAlignment = Alignment.Center) {
+                androidx.compose.animation.AnimatedContent(targetState = searchOpen, label = "right_dock_action") { closing ->
+                    Icon(
+                        if (closing) Icons.Default.Close else Icons.Default.Add,
+                        if (closing) "Close search" else "Add contact",
+                        tint = activeIcon,
+                        modifier = Modifier.size(48.dp).clickable(
+                            indication = null,
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                        ) {
+                            if (closing) {
+                                keyboard?.hide()
+                                searchFocused = false
+                                search = ""
+                                searchOpen = false
+                                screen = searchReturnScreen
+                            } else {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_INSERT).setType(android.provider.ContactsContract.Contacts.CONTENT_TYPE))
+                                }
+                            }
+                        }.wrapContentSize().size(24.dp)
+                    )
+                }
             }
         }
 
