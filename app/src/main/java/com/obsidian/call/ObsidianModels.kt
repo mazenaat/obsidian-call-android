@@ -16,6 +16,13 @@ internal data class RecentCall(
     val recordingDuration: String? = null
 )
 
+internal data class DialSuggestion(
+    val name: String,
+    val number: String,
+    val callCount: Int,
+    val lastUsed: Long
+)
+
 internal data class GroupedRecentCall(
     val key: String,
     val name: String,
@@ -39,3 +46,8 @@ internal enum class RecentsFilter(val label: String) {
 }
 
 internal enum class ThemeMode(val label: String) { System("System"), Light("Light"), Dark("Dark") }
+
+internal data class RecentDaySection(
+    val dayStart: Long,
+    val groups: List<GroupedRecentCall>
+)
