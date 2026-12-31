@@ -513,17 +513,6 @@ internal fun SearchPage(
     }
 
     Column(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
-        Text("Search", fontSize = 28.sp, color = obsidianPrimary())
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = { Text("Search contacts, numbers, history...") },
-            singleLine = true,
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (matchedContacts.isNotEmpty()) {
                 item { Text("Contacts (${matchedContacts.size})", fontSize = 13.sp, color = obsidianSecondary()) }
