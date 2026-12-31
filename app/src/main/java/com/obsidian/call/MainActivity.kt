@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ObsidianNativeApp() {
     val context = LocalContext.current
+    val uiScope = rememberCoroutineScope()
     var contacts by remember { mutableStateOf(emptyList<PhoneContact>()) }
     var recents by remember { mutableStateOf(emptyList<RecentCall>()) }
     var recentSections by remember { mutableStateOf(emptyList<RecentDaySection>()) }
@@ -215,7 +216,7 @@ private fun ObsidianNativeApp() {
                 contacts, { contacts = it }, recents, { updated ->
                     recents = updated
                     val snapshot = updated
-                    kotlinx.coroutines.MainScope().launch {
+                    uiScope.launch {
                         val sections = withContext(Dispatchers.IO) { buildRecentDaySections(snapshot) }
                         recentSections = sections
                     }
