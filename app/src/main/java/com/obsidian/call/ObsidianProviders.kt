@@ -39,8 +39,11 @@ internal fun readContacts(context: Context): List<PhoneContact> {
 
 internal fun readRecents(context: Context): List<RecentCall> {
     val result = mutableListOf<RecentCall>()
+    val limitedUri = CallLog.Calls.CONTENT_URI.buildUpon()
+        .appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, "1000")
+        .build()
     val cursor = context.contentResolver.query(
-        CallLog.Calls.CONTENT_URI,
+        limitedUri,
         arrayOf(
             CallLog.Calls._ID,
             CallLog.Calls.CACHED_NAME,
