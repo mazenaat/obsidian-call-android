@@ -343,7 +343,7 @@ private fun MainShell(
         val menuGap by androidx.compose.animation.core.animateDpAsState(targetValue = if (searchOpen) 0.dp else 10.dp, animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f), label = "bottom_menu_gap")
         val dockSurface = if (isDark) Color(0xFF252321) else Color(0xFFECE7DE)
         val activeIcon = if (isDark) Color(0xFFF1ECE4) else Color(0xFF1F1D1A)
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().then(if (searchFocused) Modifier.imePadding() else Modifier).padding(horizontal = 18.dp, vertical = 8.dp).height(68.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().then(if (searchFocused) Modifier.imePadding() else Modifier).padding(horizontal = 18.dp, vertical = 8.dp).height(68.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(menuWidth).height(56.dp).graphicsLayer { alpha = 1f - searchProgress }.clip(androidx.compose.foundation.shape.CircleShape).background(dockSurface).clickable(enabled = !searchOpen, indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { openSettings() }, contentAlignment = Alignment.Center) { Icon(Icons.Default.Menu, "Settings", tint = activeIcon, modifier = Modifier.size(24.dp)) }
             Spacer(Modifier.width(menuGap))
             Box(Modifier.weight(1f).height(68.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dockSurface), contentAlignment = Alignment.Center) {
