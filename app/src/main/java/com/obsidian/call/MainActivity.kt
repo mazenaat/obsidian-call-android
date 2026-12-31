@@ -33,7 +33,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Menu
@@ -115,6 +114,22 @@ private fun ObsidianNativeApp() {
     }
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
+
+    // Request the app's core runtime permissions once, on the first launch.
+    LaunchedEffect(Unit) {
+        if (!preferences.getBoolean("initial_permissions_requested", false)) {
+            preferences.edit().putBoolean("initial_permissions_requested", true).apply()
+            val requiredPermissions = arrayOf(
+                Manifest.permission.READ_CONTACTS,
+                Manifest.permission.READ_CALL_LOG,
+                Manifest.permission.CALL_PHONE
+            )
+            val missingPermissions = requiredPermissions.filterNot { hasPermission(context, it) }
+            if (missingPermissions.isNotEmpty()) {
+                permissions.launch(missingPermissions.toTypedArray())
+            }
+        }
+    }
     // This effect runs once on launch and only again after an explicit permission result.
     // All provider queries and call-history grouping execute on Dispatchers.IO.
     LaunchedEffect(refresh) {
@@ -241,19 +256,6 @@ private fun MainShell(
     Box(Modifier.fillMaxSize()) {
         ObsidianBackdrop(hazeState, isDark)
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp)) {
-            Row(
-                Modifier.fillMaxWidth().height(54.dp),
-                horizontalArrangement = Arrangement.Start,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = openSettings) {
-                    Icon(
-                        Icons.Default.MoreVert,
-                        contentDescription = "More options",
-                        tint = if (isDark) Color(0xFFB8B0A5) else Color(0xFF6B655D)
-                    )
-                }
-            }
             if (dataLoading) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 8.dp, top = 2.dp, bottom = 8.dp),
